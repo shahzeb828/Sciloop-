@@ -1,0 +1,3361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SciLoop - Live Scientific Discoveries</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<style>
+:root {
+  --bg-1: #030303;
+  --bg-2: #0a0a0a;
+  --panel: rgba(18, 18, 18, 0.78);
+  --line: rgba(255, 255, 255, 0.18);
+  --text: #f2f2f2;
+  --muted: #b9b9b9;
+  --accent: #ffffff;
+  --accent-2: #cfcfcf;
+  --hot: #ff7c52;
+  --hot-bg: rgba(255, 124, 82, 0.18);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Space Grotesk', sans-serif;
+  color: var(--text);
+  background:
+    radial-gradient(circle at 10% 20%, rgba(255, 255, 255, 0.06), transparent 38%),
+    radial-gradient(circle at 85% 12%, rgba(180, 180, 180, 0.05), transparent 34%),
+    linear-gradient(140deg, var(--bg-1), var(--bg-2));
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(2.2px 2.2px at 20px 30px, rgba(255,255,255,0.95), transparent 60%),
+    radial-gradient(1.9px 1.9px at 110px 150px, rgba(243,234,255,0.92), transparent 60%),
+    radial-gradient(1.8px 1.8px at 190px 90px, rgba(210,186,255,0.88), transparent 60%),
+    radial-gradient(2.3px 2.3px at 260px 220px, rgba(225,210,255,0.9), transparent 60%),
+    radial-gradient(1.6px 1.6px at 70px 240px, rgba(255,255,255,0.9), transparent 60%),
+    radial-gradient(1.7px 1.7px at 230px 40px, rgba(214,193,255,0.85), transparent 60%);
+  background-size: 300px 300px;
+  animation: drift 70s linear infinite;
+  opacity: 0.92;
+  z-index: 0;
+}
+
+@keyframes drift {
+  from { transform: translateY(0); }
+  to { transform: translateY(-280px); }
+}
+
+header {
+  text-align: center;
+  padding: 28px 20px 10px;
+  position: relative;
+  z-index: 1;
+}
+
+h1 {
+  font-size: clamp(2rem, 4vw, 2.8rem);
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+header p {
+  margin-top: 8px;
+  color: var(--muted);
+}
+
+.portal-tabs {
+  margin-top: 14px;
+  display: inline-flex;
+  gap: 8px;
+}
+
+.portal-btn {
+  border: 1px solid var(--line);
+  background: rgba(18, 40, 67, 0.55);
+}
+
+.portal-btn.active {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.16), rgba(190, 190, 190, 0.12));
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.launch-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(123, 230, 255, 0.4);
+  background: linear-gradient(90deg, rgba(34, 211, 238, 0.2), rgba(59, 130, 246, 0.2));
+  color: #e6faff;
+  text-decoration: none;
+  font-weight: 700;
+  padding: 10px 14px;
+  border-radius: 10px;
+}
+
+.launch-link:hover {
+  filter: brightness(1.1);
+}
+
+.portal {
+  display: none;
+}
+
+.portal.active {
+  display: block;
+}
+
+.layout {
+  width: min(1200px, 94%);
+  margin: 8px auto 24px;
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 16px;
+  position: relative;
+  z-index: 1;
+}
+
+.sidebar {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+  backdrop-filter: blur(8px);
+  height: fit-content;
+  position: sticky;
+  top: 14px;
+}
+
+.sidebar h2 {
+  font-size: 1rem;
+  margin-bottom: 10px;
+}
+
+.topics {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.topic-btn {
+  text-align: left;
+  border: 1px solid var(--line);
+  background: rgba(19, 44, 72, 0.4);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.topic-btn.active {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.16), rgba(185, 185, 185, 0.13));
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.status {
+  color: var(--muted);
+  font-size: 0.94rem;
+}
+
+button {
+  border: 1px solid var(--line);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.14), rgba(170, 170, 170, 0.1));
+  color: var(--text);
+  font-weight: 600;
+  padding: 10px 14px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+button:hover { filter: brightness(1.08); }
+
+.main {
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+.toolbar {
+  margin: 0 0 12px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hot-toggle {
+  border: 1px solid rgba(255, 124, 82, 0.5);
+  background: var(--hot-bg);
+  color: #ffd6c7;
+}
+
+.hot-toggle.active {
+  background: linear-gradient(90deg, rgba(255, 124, 82, 0.32), rgba(255, 174, 82, 0.24));
+  color: #fff2ec;
+}
+
+.container {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px;
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  transform: translateY(10px);
+  animation: fadeUp .35s ease forwards;
+}
+
+@keyframes fadeUp {
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.topline {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.badge {
+  font-size: 0.75rem;
+  color: #dff7ff;
+  border: 1px solid rgba(61, 213, 255, 0.4);
+  padding: 4px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.source {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.card h2 {
+  margin-top: 10px;
+  font-size: 1.02rem;
+  line-height: 1.38;
+}
+
+.card p {
+  margin-top: 8px;
+  color: #c9deee;
+  line-height: 1.5;
+  font-size: 0.92rem;
+}
+
+.meta {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.card a {
+  display: inline-block;
+  margin-top: 10px;
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.card a:hover { text-decoration: underline; }
+
+.card.hot {
+  border-color: rgba(255, 124, 82, 0.55);
+  box-shadow: 0 0 0 1px rgba(255, 124, 82, 0.2);
+}
+
+.hot-pill {
+  font-size: 0.72rem;
+  border: 1px solid rgba(255, 124, 82, 0.65);
+  background: var(--hot-bg);
+  color: #ffd9cc;
+  padding: 4px 8px;
+  border-radius: 999px;
+}
+
+.footer {
+  text-align: center;
+  color: var(--muted);
+  padding: 8px 10px 30px;
+  font-size: 0.88rem;
+}
+
+.scientist-wrap {
+  width: min(1120px, 94%);
+  margin: 8px auto 24px;
+  position: relative;
+  z-index: 1;
+}
+
+.scientist-intro {
+  background: linear-gradient(120deg, rgba(20, 32, 53, 0.8), rgba(14, 42, 35, 0.72));
+  border: 1px solid rgba(156, 206, 255, 0.24);
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+
+.scientist-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.scientist-scroll {
+  max-height: 72vh;
+  overflow-y: auto;
+  padding-right: 6px;
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.scientist-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+
+.scientist-scroll::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 999px;
+}
+
+.scientist-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 217, 160, 0.55);
+  border-radius: 999px;
+}
+
+.scientist-card {
+  background: rgba(10, 16, 28, 0.8);
+  border: 1px solid rgba(240, 204, 112, 0.3);
+  border-radius: 14px;
+  padding: 12px;
+  backdrop-filter: blur(8px);
+  max-width: 920px;
+  margin: 0 auto;
+  opacity: 0;
+  transform: translateY(28px) scale(0.97);
+  transition: opacity 0.55s ease, transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.35s ease;
+}
+
+.scientist-card:nth-child(odd) {
+  transform: translateX(-14px) translateY(28px) scale(0.97);
+}
+
+.scientist-card.in-view {
+  opacity: 1;
+  transform: translateX(0) translateY(0) scale(1);
+}
+
+.scientist-card.in-view:hover {
+  transform: translateY(-4px) scale(1.01);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.3);
+}
+
+.scientist-head {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.scientist-photo {
+  width: 86px;
+  height: 108px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 219, 140, 0.35);
+}
+
+.scientist-meta h3 {
+  font-size: 1.02rem;
+}
+
+.rank {
+  color: #ffdf8f;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.score {
+  margin-top: 7px;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #ffd18d;
+  letter-spacing: 0.2px;
+  text-shadow: 0 0 14px rgba(255, 136, 67, 0.35);
+}
+
+.score-track {
+  margin-top: 5px;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.score-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #ffcf70, #84ffc9);
+}
+
+.discovery {
+  margin-top: 8px;
+  color: #d9e9ff;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.lab-wrap {
+  width: min(1120px, 94%);
+  margin: 8px auto 24px;
+  position: relative;
+  z-index: 1;
+}
+
+.lab-intro {
+  background: linear-gradient(120deg, rgba(26, 26, 26, 0.84), rgba(12, 12, 12, 0.82));
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+
+.lab-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 12px;
+}
+
+.lab-card {
+  background: rgba(7, 17, 31, 0.82);
+  border: 1px solid rgba(141, 205, 255, 0.25);
+  border-radius: 14px;
+  padding: 12px;
+}
+
+.lab-card h3 {
+  font-size: 1rem;
+  margin-bottom: 8px;
+}
+
+.lab-world {
+  width: 100%;
+  height: 220px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+  margin-bottom: 10px;
+  background: radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.06), rgba(0, 0, 0, 0.45));
+}
+
+.lab-world.physics {
+  box-shadow: inset 0 0 40px rgba(121, 172, 255, 0.2);
+}
+
+.lab-world.chemistry {
+  box-shadow: inset 0 0 40px rgba(255, 169, 121, 0.2);
+}
+
+.lab-scene-note {
+  margin-top: -2px;
+  margin-bottom: 10px;
+  color: #c9c9c9;
+  font-size: 0.8rem;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.field label {
+  font-size: 0.84rem;
+  color: #bfd3eb;
+}
+
+.field input,
+.field select {
+  width: 100%;
+  background: rgba(17, 40, 66, 0.55);
+  color: var(--text);
+  border: 1px solid rgba(144, 200, 248, 0.25);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font: inherit;
+}
+
+.lab-result {
+  margin-top: 8px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: #d7ecff;
+}
+
+.trajectory {
+  margin-top: 8px;
+  width: 100%;
+  height: 180px;
+  border-radius: 10px;
+  border: 1px solid rgba(146, 203, 255, 0.24);
+  background: linear-gradient(180deg, rgba(17, 44, 74, 0.5), rgba(5, 14, 25, 0.8));
+}
+
+.status-list {
+  display: grid;
+  gap: 8px;
+}
+
+.status-item {
+  border: 1px solid rgba(140, 209, 255, 0.25);
+  background: rgba(18, 34, 54, 0.55);
+  border-radius: 10px;
+  padding: 9px;
+  color: #d7e9ff;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.math-list {
+  margin: 6px 0 10px 18px;
+  color: #d7e9ff;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.math-tagline {
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  padding: 8px;
+  font-size: 0.9rem;
+  color: #ececec;
+}
+
+.framework-block {
+  margin-top: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 10px;
+  padding: 9px;
+}
+
+.hub-wrap {
+  width: min(1180px, 94%);
+  margin: 8px auto 24px;
+  position: relative;
+  z-index: 1;
+}
+
+.hub-header {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+
+.hub-header p {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.profile-grid {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}
+
+.hub-nav {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.hub-nav-btn.active {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.22), rgba(180, 180, 180, 0.18));
+}
+
+.hub-panel {
+  display: none;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px;
+}
+
+.hub-panel.active {
+  display: block;
+}
+
+.hub-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.hub-card {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 12px;
+  padding: 10px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.mini-list {
+  display: grid;
+  gap: 8px;
+}
+
+.mini-item {
+  border: 1px solid rgba(255, 255, 255, 0.17);
+  border-radius: 10px;
+  padding: 8px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.tag {
+  display: inline-block;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 0.72rem;
+  color: #e8e8e8;
+}
+
+.meter {
+  margin-top: 6px;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.meter > span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #8be39b, #fff38e);
+}
+
+.compact {
+  font-size: 0.86rem;
+  color: #d7d7d7;
+}
+
+.rank-list {
+  margin: 6px 0 0 16px;
+  color: #d9d9d9;
+  line-height: 1.45;
+}
+
+.radar-wrap {
+  margin-top: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 12px;
+  padding: 8px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+#skillRadar {
+  width: 100%;
+  max-width: 420px;
+  height: 280px;
+}
+
+.global-map {
+  position: relative;
+  width: 100%;
+  height: 300px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 12px;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(19, 35, 58, 0.45), rgba(7, 12, 20, 0.7));
+}
+
+.global-map svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.leaflet-map {
+  width: 100%;
+  height: 100%;
+}
+
+.leaflet-map,
+.leaflet-container {
+  touch-action: pan-x pan-y;
+}
+
+.map-markers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.map-dot {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ff7c52;
+  box-shadow: 0 0 0 4px rgba(255, 124, 82, 0.25);
+  transform: translate(-50%, -50%);
+}
+
+.map-dot::after {
+  content: attr(data-label);
+  position: absolute;
+  top: 12px;
+  left: 8px;
+  font-size: 0.7rem;
+  color: #ffe4db;
+  white-space: nowrap;
+}
+
+@media (max-width: 940px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+  .sidebar {
+    position: static;
+  }
+  .hub-grid {
+    grid-template-columns: 1fr;
+  }
+  .scientist-scroll {
+    max-height: none;
+    overflow: visible;
+    border-right: none;
+    padding-right: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .toolbar { align-items: stretch; }
+  button { width: 100%; }
+  .actions { width: 100%; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>SciLoop</h1>
+  <p>Live scientific discoveries across major research fields</p>
+  <div class="portal-tabs" role="tablist" aria-label="Portal switcher">
+    <button id="newsTab" class="portal-btn active" type="button">News Portal</button>
+    <button id="scientistTab" class="portal-btn" type="button">Scientist Celebs</button>
+    <button id="labTab" class="portal-btn" type="button">Mini Experiment Lab</button>
+    <button id="impactTab" class="portal-btn" type="button">Impact Hub</button>
+    <button id="localTab" class="portal-btn" type="button">Local Problem Solver</button>
+    <a class="launch-link" href="http://localhost:3000" target="_blank" rel="noopener noreferrer">Launch SciLoop Labs</a>
+  </div>
+</header>
+
+<section id="newsPortal" class="portal active">
+  <div class="layout">
+    <aside class="sidebar">
+      <h2>Main Topics</h2>
+      <div id="topics" class="topics" aria-label="Main topics"></div>
+    </aside>
+
+    <section class="main">
+      <div class="toolbar">
+        <div id="status" class="status">Loading live discoveries...</div>
+        <div class="actions">
+          <button id="hotBtn" class="hot-toggle" type="button">Hot News: Off</button>
+          <button id="refreshBtn" type="button">Refresh Now</button>
+        </div>
+      </div>
+
+      <main id="feed" class="container" aria-live="polite"></main>
+    </section>
+  </div>
+</section>
+
+<section id="scientistPortal" class="portal">
+  <div class="scientist-wrap">
+    <div class="scientist-intro">
+      <strong>Scientist Celebs Top 50</strong>
+      <p>Ranking legendary scientists by impact points out of 100, with key discoveries and portraits.</p>
+    </div>
+    <div id="scientistScroll" class="scientist-scroll">
+      <div id="scientistGrid" class="scientist-grid" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+
+<section id="labPortal" class="portal">
+  <div class="lab-wrap">
+    <div class="lab-intro">
+      <strong>Mini Experiment Lab</strong>
+      <p>Run mini simulations in physics and chemistry, then read a compact status snapshot of current frontier progress.</p>
+      <a class="launch-link" href="http://localhost:3000" target="_blank" rel="noopener noreferrer">Open Full 3D SciLoop Labs</a>
+    </div>
+    <div class="lab-grid">
+      <article class="lab-card">
+        <h3>Physics Sandbox: Projectile Test</h3>
+        <div id="physicsLabWorld" class="lab-world physics" aria-label="Physics lab visual atmosphere"></div>
+        <div class="lab-scene-note">Physics scene: technician picks up mass blocks and tests motion on a bench.</div>
+        <div class="field">
+          <label for="speedInput">Initial speed (m/s)</label>
+          <input id="speedInput" type="number" min="1" max="120" value="35">
+        </div>
+        <div class="field">
+          <label for="angleInput">Launch angle (degrees)</label>
+          <input id="angleInput" type="number" min="1" max="89" value="42">
+        </div>
+        <div class="field">
+          <label for="gravityInput">Gravity (m/s^2)</label>
+          <input id="gravityInput" type="number" min="1" max="25" step="0.1" value="9.8">
+        </div>
+        <button id="runPhysicsBtn" type="button">Run Physics Simulation</button>
+        <canvas id="trajectoryCanvas" class="trajectory" width="520" height="180" aria-label="Projectile trajectory"></canvas>
+        <div id="physicsResult" class="lab-result"></div>
+      </article>
+
+      <article class="lab-card">
+        <h3>Chemistry Sandbox: pH Mixer</h3>
+        <div id="chemLabWorld" class="lab-world chemistry" aria-label="Chemistry lab visual atmosphere"></div>
+        <div class="lab-scene-note">Chemistry scene: researcher collects flask from shelf and performs mixing workflow.</div>
+        <div class="field">
+          <label for="chemType">Solution type</label>
+          <select id="chemType">
+            <option value="acid">Acid + Water</option>
+            <option value="base">Base + Water</option>
+            <option value="neutral">Neutral Salt + Water</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="chemConcentration">Concentration (0.1 to 1.0)</label>
+          <input id="chemConcentration" type="number" min="0.1" max="1" step="0.1" value="0.5">
+        </div>
+        <div class="field">
+          <label for="chemVolume">Volume (mL)</label>
+          <input id="chemVolume" type="number" min="10" max="1000" step="10" value="250">
+        </div>
+        <button id="runChemBtn" type="button">Run Chemistry Simulation</button>
+        <div id="chemResult" class="lab-result"></div>
+      </article>
+
+      <article class="lab-card">
+        <h3>Mathematics Lab: Structure Discovery</h3>
+        <div class="status-item">
+          <strong>Key Parameters in Simulation:</strong>
+          <ul class="math-list">
+            <li>Logical consistency</li>
+            <li>Abstraction ability</li>
+            <li>Pattern recognition</li>
+            <li>Proof construction</li>
+            <li>Model building</li>
+          </ul>
+        </div>
+        <div class="field">
+          <label for="logicInput">Logical consistency (0-100)</label>
+          <input id="logicInput" type="number" min="0" max="100" value="82">
+        </div>
+        <div class="field">
+          <label for="abstractionInput">Abstraction ability (0-100)</label>
+          <input id="abstractionInput" type="number" min="0" max="100" value="78">
+        </div>
+        <div class="field">
+          <label for="patternInput">Pattern recognition (0-100)</label>
+          <input id="patternInput" type="number" min="0" max="100" value="85">
+        </div>
+        <div class="field">
+          <label for="proofInput">Proof construction (0-100)</label>
+          <input id="proofInput" type="number" min="0" max="100" value="74">
+        </div>
+        <div class="field">
+          <label for="modelInput">Model building (0-100)</label>
+          <input id="modelInput" type="number" min="0" max="100" value="80">
+        </div>
+        <button id="runMathBtn" type="button">Run Math Discovery Model</button>
+        <div id="mathResult" class="lab-result"></div>
+        <div class="status-item">
+          <strong>Discovery Method:</strong>
+          <ul class="math-list">
+            <li>Identify patterns</li>
+            <li>Generalize</li>
+            <li>Formalize</li>
+            <li>Prove</li>
+          </ul>
+        </div>
+        <p class="math-tagline">Mathematics is pure structure discovery.</p>
+      </article>
+
+      <article class="lab-card">
+        <h3>Cross-Subject Discovery Engine</h3>
+        <div class="status-item">
+          <strong>Biology (Life Systems)</strong>
+          <ul class="math-list">
+            <li>Key Parameters: Observation depth, Experiment design, Evolution modeling, Systems thinking, Variation + selection</li>
+            <li>Discovery Method: Observe anomalies, Test hypotheses, Model systems, Predict outcomes</li>
+          </ul>
+        </div>
+        <div class="status-item">
+          <strong>Computer Science & AI (Intelligence Amplifier)</strong>
+          <ul class="math-list">
+            <li>Key Parameters: Algorithm efficiency, Optimization, Information compression, Computation speed, Feedback loops</li>
+            <li>Discovery Method: Define problem, Encode logic, Optimize constraints, Iterate rapidly</li>
+          </ul>
+        </div>
+        <div class="status-item">
+          <strong>Engineering (Applied Reality Shaping)</strong>
+          <ul class="math-list">
+            <li>Key Parameters: Constraint handling, Trade-offs, Resource efficiency, Failure testing, Iterative prototyping</li>
+            <li>Discovery Method: Build → Fail → Improve → Scale</li>
+          </ul>
+        </div>
+        <div class="status-item">
+          <strong>Medicine (Human Survival Optimization)</strong>
+          <ul class="math-list">
+            <li>Key Parameters: Diagnosis accuracy, Biological understanding, Risk-benefit ratio, Clinical validation</li>
+            <li>Discovery Method: Identify mechanism, Test safely, Statistical validation</li>
+          </ul>
+        </div>
+        <div class="status-item">
+          <strong>Economics (Resource Flow Intelligence)</strong>
+          <ul class="math-list">
+            <li>Key Parameters: Incentives, Resource allocation, Game theory, Market dynamics, Long-term impact</li>
+            <li>Discovery Method: Model behavior, Simulate incentives, Predict macro outcomes</li>
+          </ul>
+        </div>
+        <div class="status-item">
+          <strong>Philosophy (Meta-System of Thinking)</strong>
+          <ul class="math-list">
+            <li>Key Parameters: Concept clarity, Logical coherence, Assumption testing, Ethical consistency, Paradigm shift ability</li>
+            <li>Discovery happens when: hidden assumptions are identified, core concepts are redefined, contradictions are resolved, new frameworks are created.</li>
+            <li>Examples: Socratic questioning, Kant’s categorical imperative, Utilitarianism, Existentialism</li>
+            <li>Philosophy discovery = Framework Innovation</li>
+          </ul>
+        </div>
+
+        <div class="framework-block">
+          <strong>If You Want SciLoop Simulation To Be Powerful</strong>
+          <ul class="math-list">
+            <li>Core Variables: Knowledge depth, Creativity level, Logical rigor, Risk tolerance, Resource constraints</li>
+            <li>Discovery Meter: Novelty score, Impact score, Scalability score, Civilization impact score</li>
+          </ul>
+        </div>
+
+        <div class="framework-block">
+          <strong>Universal Discovery Formula</strong>
+          <ul class="math-list">
+            <li>Observe reality</li>
+            <li>Detect anomaly</li>
+            <li>Create hypothesis</li>
+            <li>Test via logic/experiment</li>
+            <li>Validate</li>
+            <li>Scale impact</li>
+          </ul>
+          <p class="math-tagline">Test mapping: Philosophy = logical coherence, Physics = experiment, Economics = predictive accuracy, Engineering = real-world performance.</p>
+        </div>
+
+        <div class="framework-block">
+          <strong>Subject-Specific Simulator</strong>
+          <div class="field">
+            <label for="domainSimSelect">Choose subject domain</label>
+            <select id="domainSimSelect">
+              <option value="biology">Biology</option>
+              <option value="csai">Computer Science & AI</option>
+              <option value="engineering">Engineering</option>
+              <option value="medicine">Medicine</option>
+              <option value="economics">Economics</option>
+              <option value="philosophy">Philosophy</option>
+            </select>
+          </div>
+          <div class="field">
+            <label id="domainLabelA" for="domainInputA">Parameter A (0-100)</label>
+            <input id="domainInputA" type="number" min="0" max="100" value="70">
+          </div>
+          <div class="field">
+            <label id="domainLabelB" for="domainInputB">Parameter B (0-100)</label>
+            <input id="domainInputB" type="number" min="0" max="100" value="70">
+          </div>
+          <div class="field">
+            <label id="domainLabelC" for="domainInputC">Parameter C (0-100)</label>
+            <input id="domainInputC" type="number" min="0" max="100" value="70">
+          </div>
+          <div class="field">
+            <label id="domainLabelD" for="domainInputD">Parameter D (0-100)</label>
+            <input id="domainInputD" type="number" min="0" max="100" value="70">
+          </div>
+          <div class="field">
+            <label id="domainLabelE" for="domainInputE">Parameter E (0-100)</label>
+            <input id="domainInputE" type="number" min="0" max="100" value="70">
+          </div>
+          <button id="runDomainBtn" type="button">Run Subject Simulation</button>
+          <div id="domainResult" class="lab-result"></div>
+        </div>
+
+        <div class="field">
+          <label for="subjectSelect">Subject for simulation</label>
+          <select id="subjectSelect">
+            <option value="biology">Biology</option>
+            <option value="csai">Computer Science & AI</option>
+            <option value="engineering">Engineering</option>
+            <option value="medicine">Medicine</option>
+            <option value="economics">Economics</option>
+            <option value="philosophy">Philosophy</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="knowledgeInput">Knowledge depth (0-100)</label>
+          <input id="knowledgeInput" type="number" min="0" max="100" value="78">
+        </div>
+        <div class="field">
+          <label for="creativityInput">Creativity level (0-100)</label>
+          <input id="creativityInput" type="number" min="0" max="100" value="81">
+        </div>
+        <div class="field">
+          <label for="rigorInput">Logical rigor (0-100)</label>
+          <input id="rigorInput" type="number" min="0" max="100" value="83">
+        </div>
+        <div class="field">
+          <label for="riskInput">Risk tolerance (0-100)</label>
+          <input id="riskInput" type="number" min="0" max="100" value="65">
+        </div>
+        <div class="field">
+          <label for="resourceInput">Resource constraints (0-100, high = more constraints)</label>
+          <input id="resourceInput" type="number" min="0" max="100" value="40">
+        </div>
+        <button id="runDiscoveryBtn" type="button">Run Universal Discovery Simulation</button>
+        <div id="discoveryResult" class="lab-result"></div>
+      </article>
+
+      <article class="lab-card">
+        <h3>Humanity Discovery Status</h3>
+        <div class="status-list">
+          <div class="status-item"><strong>Physics:</strong> High-energy physics keeps refining the Standard Model limits, gravitational-wave astronomy is now multi-observatory, and quantum hardware is moving from proof-of-concept to error-corrected roadmaps.</div>
+          <div class="status-item"><strong>Chemistry:</strong> Green chemistry is accelerating catalyst efficiency, battery chemistries are diversifying beyond classic lithium-ion, and AI-guided molecular design is shortening early-stage material and drug discovery cycles.</div>
+          <div class="status-item"><strong>Cross-Disciplinary:</strong> Automation + AI + simulation pipelines are now central to both physics and chemistry labs, improving experiment planning, reproducibility, and discovery speed.</div>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="impactPortal" class="portal">
+  <div class="hub-wrap">
+    <div class="hub-header">
+      <strong>Global Organization Challenge Simulator</strong>
+      <p>Inspired-by challenge environment for NASA/ISRO/OpenAI/climate-style problems with structured scoring, leaderboards, and gamification.</p>
+      <div class="profile-grid">
+        <div class="field">
+          <label for="userNameInput">Name</label>
+          <input id="userNameInput" type="text" placeholder="Your name">
+        </div>
+        <div class="field">
+          <label for="userEmailInput">Email</label>
+          <input id="userEmailInput" type="email" placeholder="name@example.com">
+        </div>
+        <div class="field">
+          <label for="userCountryInput">Country</label>
+          <input id="userCountryInput" type="text" placeholder="Country">
+        </div>
+        <div class="field">
+          <label for="openaiKeyInput">OpenAI API Key (optional)</label>
+          <input id="openaiKeyInput" type="password" placeholder="sk-... for AI novelty scoring">
+        </div>
+      </div>
+      <button id="saveProfileBtn" type="button">Save Profile</button>
+      <div id="profileStatus" class="compact"></div>
+    </div>
+
+    <div class="hub-nav">
+      <button id="hubGlobalBtn" class="hub-nav-btn active" type="button">Live Global Challenges</button>
+      <button id="hubBoardBtn" class="hub-nav-btn" type="button">Leaderboard</button>
+      <button id="hubDashBtn" class="hub-nav-btn" type="button">My Dashboard</button>
+    </div>
+
+    <section id="hubGlobalPanel" class="hub-panel active">
+      <div class="hub-grid">
+        <article class="hub-card">
+          <h3>Challenge Feed</h3>
+          <div id="challengeList" class="mini-list"></div>
+        </article>
+        <article class="hub-card">
+          <h3>Challenge Workspace</h3>
+          <div id="challengeDetail" class="compact">Select a challenge to start.</div>
+          <div class="field">
+            <label for="paramEfficiency">Efficiency Improvement (%)</label>
+            <input id="paramEfficiency" type="number" min="0" max="100" value="70">
+          </div>
+          <div class="field">
+            <label for="paramCost">Cost Burden ($ proxy 0-100)</label>
+            <input id="paramCost" type="number" min="0" max="100" value="40">
+          </div>
+          <div class="field">
+            <label for="paramRisk">Risk Factor (0-100)</label>
+            <input id="paramRisk" type="number" min="0" max="100" value="35">
+          </div>
+          <div class="field">
+            <label for="paramResource">Resource Constraint (0-100)</label>
+            <input id="paramResource" type="number" min="0" max="100" value="45">
+          </div>
+          <div class="field">
+            <label for="challengeSolutionInput">Solution Text</label>
+            <input id="challengeSolutionInput" type="text" placeholder="Write a structured solution (min 60 chars)">
+          </div>
+          <button id="submitChallengeBtn" type="button">Submit Challenge Solution</button>
+          <div id="challengeResult" class="lab-result"></div>
+        </article>
+      </div>
+    </section>
+
+    <section id="hubBoardPanel" class="hub-panel">
+      <div class="hub-grid">
+        <article class="hub-card">
+          <h3>Top Users Overall</h3>
+          <ol id="overallLeaderboard" class="rank-list"></ol>
+        </article>
+        <article class="hub-card">
+          <h3>Top Per Challenge</h3>
+          <div class="field">
+            <label for="boardChallengeSelect">Challenge</label>
+            <select id="boardChallengeSelect"></select>
+          </div>
+          <ol id="challengeLeaderboard" class="rank-list"></ol>
+        </article>
+        <article class="hub-card">
+          <h3>Country Ranking</h3>
+          <ol id="countryLeaderboard" class="rank-list"></ol>
+        </article>
+      </div>
+    </section>
+
+    <section id="hubDashPanel" class="hub-panel">
+      <div class="hub-grid">
+        <article class="hub-card">
+          <h3>My Dashboard</h3>
+          <div id="myStats" class="compact">Create or load your user profile to see stats.</div>
+          <div class="radar-wrap">
+            <canvas id="skillRadar" width="420" height="280"></canvas>
+          </div>
+        </article>
+        <article class="hub-card">
+          <h3>Gamification</h3>
+          <div id="gamificationStats" class="compact"></div>
+          <div class="framework-block">
+            <strong>Levels</strong>
+            <ul class="math-list">
+              <li>Explorer</li>
+              <li>Thinker</li>
+              <li>Engineer</li>
+              <li>Innovator</li>
+              <li>Architect</li>
+              <li>Civilization Builder</li>
+            </ul>
+          </div>
+        </article>
+      </div>
+    </section>
+  </div>
+</section>
+
+<section id="localPortal" class="portal">
+  <div class="hub-wrap">
+    <div class="hub-header">
+      <strong>Local Problem Solver Portal</strong>
+      <p>Submit local problems, collect global solutions, and visualize issue locations on a global map.</p>
+    </div>
+    <div class="hub-grid">
+      <article class="hub-card">
+        <h3>Submit Local Problem</h3>
+        <div class="field">
+          <label for="localTitleInput">Title</label>
+          <input id="localTitleInput" type="text" placeholder="Local issue title">
+        </div>
+        <div class="field">
+          <label for="localDescInput">Description</label>
+          <input id="localDescInput" type="text" placeholder="Describe problem with structure and data">
+        </div>
+        <div class="field">
+          <label for="localCountryInput">Country</label>
+          <input id="localCountryInput" type="text" placeholder="Country">
+        </div>
+        <div class="field">
+          <label for="localCityInput">City</label>
+          <input id="localCityInput" type="text" placeholder="City">
+        </div>
+        <div class="field">
+          <label for="localTypeInput">Problem Type</label>
+          <select id="localTypeInput">
+            <option value="water">Water</option>
+            <option value="traffic">Traffic</option>
+            <option value="waste">Waste</option>
+            <option value="health">Health</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="localSeverityInput">Severity Level (1-10)</label>
+          <input id="localSeverityInput" type="number" min="1" max="10" value="6">
+        </div>
+        <div class="field">
+          <label for="localPopulationInput">Population Affected</label>
+          <input id="localPopulationInput" type="number" min="1" value="50000">
+        </div>
+        <button id="submitLocalProblemBtn" type="button">Submit Local Problem</button>
+        <div id="localProblemStatus" class="lab-result"></div>
+      </article>
+      <article class="hub-card">
+        <h3>Global Problem Map</h3>
+        <div id="globalProblemMap" class="global-map">
+          <div id="liveLeafletMap" class="leaflet-map" aria-label="Live world map"></div>
+          <div id="mapMarkers" class="map-markers"></div>
+        </div>
+        <p class="compact">Markers are estimated by country/city coordinates for visualization.</p>
+      </article>
+      <article class="hub-card">
+        <h3>Local Problems & Solutions</h3>
+        <div id="localProblemList" class="mini-list"></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<div class="footer" id="footerNote">Auto-refresh every 10 minutes.</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="https://cdn.jsdelivr.net/npm/phaser@3.70.0/dist/phaser.min.js"></script>
+<script>
+const FEED_SOURCES = [
+  { name: 'ScienceDaily', field: 'General Science', url: 'https://www.sciencedaily.com/rss/all.xml' },
+  { name: 'NASA', field: 'Space', url: 'https://www.nasa.gov/news-release/feed/' },
+  { name: 'Phys.org', field: 'Physics & Tech', url: 'https://phys.org/rss-feed/' },
+  { name: 'MedicalXpress', field: 'Medicine', url: 'https://medicalxpress.com/rss-feed/' },
+  { name: 'arXiv', field: 'AI', url: 'https://export.arxiv.org/rss/cs.AI' },
+  { name: 'arXiv', field: 'Biology', url: 'https://export.arxiv.org/rss/q-bio' },
+  { name: 'arXiv', field: 'Physics', url: 'https://export.arxiv.org/rss/physics' }
+];
+
+const REFRESH_MS = 10 * 60 * 1000;
+const LIMIT = 36;
+
+const feedEl = document.getElementById('feed');
+const topicsEl = document.getElementById('topics');
+const statusEl = document.getElementById('status');
+const footerNoteEl = document.getElementById('footerNote');
+const refreshBtn = document.getElementById('refreshBtn');
+const hotBtn = document.getElementById('hotBtn');
+const newsTab = document.getElementById('newsTab');
+const scientistTab = document.getElementById('scientistTab');
+const labTab = document.getElementById('labTab');
+const impactTab = document.getElementById('impactTab');
+const localTab = document.getElementById('localTab');
+const newsPortal = document.getElementById('newsPortal');
+const scientistPortal = document.getElementById('scientistPortal');
+const labPortal = document.getElementById('labPortal');
+const impactPortal = document.getElementById('impactPortal');
+const localPortal = document.getElementById('localPortal');
+const scientistGrid = document.getElementById('scientistGrid');
+const scientistScroll = document.getElementById('scientistScroll');
+const runPhysicsBtn = document.getElementById('runPhysicsBtn');
+const speedInput = document.getElementById('speedInput');
+const angleInput = document.getElementById('angleInput');
+const gravityInput = document.getElementById('gravityInput');
+const trajectoryCanvas = document.getElementById('trajectoryCanvas');
+const physicsResult = document.getElementById('physicsResult');
+const runChemBtn = document.getElementById('runChemBtn');
+const chemType = document.getElementById('chemType');
+const chemConcentration = document.getElementById('chemConcentration');
+const chemVolume = document.getElementById('chemVolume');
+const chemResult = document.getElementById('chemResult');
+const logicInput = document.getElementById('logicInput');
+const abstractionInput = document.getElementById('abstractionInput');
+const patternInput = document.getElementById('patternInput');
+const proofInput = document.getElementById('proofInput');
+const modelInput = document.getElementById('modelInput');
+const runMathBtn = document.getElementById('runMathBtn');
+const mathResult = document.getElementById('mathResult');
+const subjectSelect = document.getElementById('subjectSelect');
+const knowledgeInput = document.getElementById('knowledgeInput');
+const creativityInput = document.getElementById('creativityInput');
+const rigorInput = document.getElementById('rigorInput');
+const riskInput = document.getElementById('riskInput');
+const resourceInput = document.getElementById('resourceInput');
+const runDiscoveryBtn = document.getElementById('runDiscoveryBtn');
+const discoveryResult = document.getElementById('discoveryResult');
+const domainSimSelect = document.getElementById('domainSimSelect');
+const domainLabelA = document.getElementById('domainLabelA');
+const domainLabelB = document.getElementById('domainLabelB');
+const domainLabelC = document.getElementById('domainLabelC');
+const domainLabelD = document.getElementById('domainLabelD');
+const domainLabelE = document.getElementById('domainLabelE');
+const domainInputA = document.getElementById('domainInputA');
+const domainInputB = document.getElementById('domainInputB');
+const domainInputC = document.getElementById('domainInputC');
+const domainInputD = document.getElementById('domainInputD');
+const domainInputE = document.getElementById('domainInputE');
+const runDomainBtn = document.getElementById('runDomainBtn');
+const domainResult = document.getElementById('domainResult');
+const physicsLabWorld = document.getElementById('physicsLabWorld');
+const chemLabWorld = document.getElementById('chemLabWorld');
+const hubGlobalBtn = document.getElementById('hubGlobalBtn');
+const hubBoardBtn = document.getElementById('hubBoardBtn');
+const hubDashBtn = document.getElementById('hubDashBtn');
+const hubGlobalPanel = document.getElementById('hubGlobalPanel');
+const hubBoardPanel = document.getElementById('hubBoardPanel');
+const hubDashPanel = document.getElementById('hubDashPanel');
+const userNameInput = document.getElementById('userNameInput');
+const userEmailInput = document.getElementById('userEmailInput');
+const userCountryInput = document.getElementById('userCountryInput');
+const openaiKeyInput = document.getElementById('openaiKeyInput');
+const saveProfileBtn = document.getElementById('saveProfileBtn');
+const profileStatus = document.getElementById('profileStatus');
+const challengeList = document.getElementById('challengeList');
+const challengeDetail = document.getElementById('challengeDetail');
+const paramEfficiency = document.getElementById('paramEfficiency');
+const paramCost = document.getElementById('paramCost');
+const paramRisk = document.getElementById('paramRisk');
+const paramResource = document.getElementById('paramResource');
+const challengeSolutionInput = document.getElementById('challengeSolutionInput');
+const submitChallengeBtn = document.getElementById('submitChallengeBtn');
+const challengeResult = document.getElementById('challengeResult');
+const localTitleInput = document.getElementById('localTitleInput');
+const localDescInput = document.getElementById('localDescInput');
+const localCountryInput = document.getElementById('localCountryInput');
+const localCityInput = document.getElementById('localCityInput');
+const localTypeInput = document.getElementById('localTypeInput');
+const localSeverityInput = document.getElementById('localSeverityInput');
+const localPopulationInput = document.getElementById('localPopulationInput');
+const submitLocalProblemBtn = document.getElementById('submitLocalProblemBtn');
+const localProblemStatus = document.getElementById('localProblemStatus');
+const localProblemList = document.getElementById('localProblemList');
+const mapMarkers = document.getElementById('mapMarkers');
+const liveLeafletMap = document.getElementById('liveLeafletMap');
+const overallLeaderboard = document.getElementById('overallLeaderboard');
+const boardChallengeSelect = document.getElementById('boardChallengeSelect');
+const challengeLeaderboard = document.getElementById('challengeLeaderboard');
+const countryLeaderboard = document.getElementById('countryLeaderboard');
+const myStats = document.getElementById('myStats');
+const gamificationStats = document.getElementById('gamificationStats');
+const skillRadar = document.getElementById('skillRadar');
+
+const HOT_WINDOW_HOURS = 8;
+const SCIENTIST_PHOTO_CACHE_KEY = 'sciloop_scientist_photo_cache_v2';
+
+let selectedTopic = 'All';
+let hotOnly = false;
+let allItems = [];
+let physicsLabGame;
+let chemistryLabGame;
+let scientistPhotoCache = {};
+
+try {
+  scientistPhotoCache = JSON.parse(localStorage.getItem(SCIENTIST_PHOTO_CACHE_KEY) || '{}');
+} catch {
+  scientistPhotoCache = {};
+}
+let selectedChallengeId = null;
+let selectedHubPanel = 'global';
+let currentUserId = null;
+let localLeafletMap = null;
+let localLeafletMarkerLayer = null;
+let scientistObserver = null;
+
+const DB_KEY = 'sciloop_impact_hub_v1';
+
+const SUBJECT_PROFILES = {
+  biology: {
+    name: 'Biology',
+    params: ['Observation depth', 'Experiment design', 'Evolution modeling', 'Systems thinking', 'Variation + selection'],
+    defaults: [82, 76, 71, 78, 80],
+    weights: [0.24, 0.22, 0.16, 0.2, 0.18],
+    method: ['Observe anomalies', 'Test hypotheses', 'Model systems', 'Predict outcomes']
+  },
+  csai: {
+    name: 'Computer Science & AI',
+    params: ['Algorithm efficiency', 'Optimization', 'Information compression', 'Computation speed', 'Feedback loops'],
+    defaults: [80, 84, 74, 86, 79],
+    weights: [0.23, 0.24, 0.16, 0.22, 0.15],
+    method: ['Define problem', 'Encode logic', 'Optimize constraints', 'Iterate rapidly']
+  },
+  engineering: {
+    name: 'Engineering',
+    params: ['Constraint handling', 'Trade-offs', 'Resource efficiency', 'Failure testing', 'Iterative prototyping'],
+    defaults: [78, 75, 72, 82, 85],
+    weights: [0.22, 0.18, 0.2, 0.2, 0.2],
+    method: ['Build', 'Fail', 'Improve', 'Scale']
+  },
+  medicine: {
+    name: 'Medicine',
+    params: ['Diagnosis accuracy', 'Biological understanding', 'Risk-benefit ratio', 'Clinical validation', 'Mechanism clarity'],
+    defaults: [80, 77, 74, 83, 76],
+    weights: [0.24, 0.22, 0.16, 0.24, 0.14],
+    method: ['Identify mechanism', 'Test safely', 'Statistical validation', 'Clinical adoption']
+  },
+  economics: {
+    name: 'Economics',
+    params: ['Incentives', 'Resource allocation', 'Game theory', 'Market dynamics', 'Long-term impact'],
+    defaults: [79, 77, 73, 81, 76],
+    weights: [0.2, 0.2, 0.18, 0.22, 0.2],
+    method: ['Model behavior', 'Simulate incentives', 'Predict macro outcomes', 'Policy impact']
+  },
+  philosophy: {
+    name: 'Philosophy',
+    params: ['Concept clarity', 'Logical coherence', 'Assumption testing', 'Ethical consistency', 'Paradigm shift ability'],
+    defaults: [81, 84, 79, 75, 73],
+    weights: [0.22, 0.26, 0.2, 0.16, 0.16],
+    method: ['Identify hidden assumptions', 'Redefine concepts', 'Resolve contradictions', 'Create new framework']
+  }
+};
+
+const CHALLENGE_SEEDS = [
+  {
+    id: 'c1',
+    title: 'Lunar Cargo Route Optimizer',
+    description: 'Inspired by NASA-style space engineering: redesign a cargo routing profile to reduce energy cost while preserving mission safety margins.',
+    organization_inspired: 'Inspired by NASA',
+    category: 'Space Engineering',
+    difficulty_level: 'Hard',
+    impact_weight: 92,
+    created_at: new Date().toISOString()
+  },
+  {
+    id: 'c2',
+    title: 'Deep Space Budget Mission Plan',
+    description: 'Inspired by ISRO-style optimization: maximize mission science payload under strict budget and resource constraints.',
+    organization_inspired: 'Inspired by ISRO',
+    category: 'Mission Optimization',
+    difficulty_level: 'Medium',
+    impact_weight: 86,
+    created_at: new Date().toISOString()
+  },
+  {
+    id: 'c3',
+    title: 'Alignment-by-Design Training Pipeline',
+    description: 'Inspired by OpenAI-style safety research: propose a model training pipeline that improves alignment reliability without major performance loss.',
+    organization_inspired: 'Inspired by OpenAI',
+    category: 'AI Safety',
+    difficulty_level: 'Hard',
+    impact_weight: 95,
+    created_at: new Date().toISOString()
+  },
+  {
+    id: 'c4',
+    title: 'Grid Resilience Climate Challenge',
+    description: 'Inspired by climate and energy research: optimize distributed storage strategy to reduce blackout risk and carbon intensity.',
+    organization_inspired: 'Inspired by Climate Labs',
+    category: 'Climate / Energy',
+    difficulty_level: 'Medium',
+    impact_weight: 90,
+    created_at: new Date().toISOString()
+  }
+];
+
+function uid(prefix) {
+  return `${prefix}_${Math.random().toString(36).slice(2, 10)}_${Date.now().toString(36)}`;
+}
+
+function loadImpactDb() {
+  const raw = localStorage.getItem(DB_KEY);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      return {
+        Users: parsed.Users || [],
+        Challenges: parsed.Challenges || [],
+        Submissions: parsed.Submissions || [],
+        LocalProblems: parsed.LocalProblems || [],
+        LocalSolutions: parsed.LocalSolutions || []
+      };
+    } catch {}
+  }
+  return {
+    Users: [],
+    Challenges: [],
+    Submissions: [],
+    LocalProblems: [],
+    LocalSolutions: []
+  };
+}
+
+let impactDb = loadImpactDb();
+
+function saveImpactDb() {
+  localStorage.setItem(DB_KEY, JSON.stringify(impactDb));
+}
+
+function ensureSeedChallenges() {
+  if (!impactDb.Challenges.length) {
+    impactDb.Challenges = CHALLENGE_SEEDS.map((c) => ({ ...c }));
+    saveImpactDb();
+  }
+}
+
+function sanitize(value = '') {
+  return String(value).trim();
+}
+
+function validateStructuredText(text, minChars = 60) {
+  const clean = sanitize(text);
+  if (clean.length < minChars) return false;
+  const words = clean.split(/\s+/).filter(Boolean);
+  if (words.length < 10) return false;
+  const unique = new Set(words.map((w) => w.toLowerCase())).size;
+  if ((unique / words.length) < 0.45) return false;
+  if (/^(.)\1{8,}$/.test(clean.replace(/\s/g, ''))) return false;
+  return true;
+}
+
+function getCurrentUser() {
+  return impactDb.Users.find((u) => u.id === currentUserId) || null;
+}
+
+function getLevelFromContribution(score) {
+  if (score >= 850) return 'Civilization Builder';
+  if (score >= 650) return 'Architect';
+  if (score >= 460) return 'Innovator';
+  if (score >= 300) return 'Engineer';
+  if (score >= 170) return 'Thinker';
+  return 'Explorer';
+}
+
+function getInnovationRank(score) {
+  if (score >= 90) return 'A+';
+  if (score >= 80) return 'A';
+  if (score >= 70) return 'B+';
+  if (score >= 60) return 'B';
+  return 'C';
+}
+
+function recomputeUserScores() {
+  impactDb.Users.forEach((user) => {
+    const challengeSubs = impactDb.Submissions.filter((s) => s.user_id === user.id);
+    const localSols = impactDb.LocalSolutions.filter((s) => s.user_id === user.id);
+    const challengeImpact = challengeSubs.reduce((acc, s) => acc + (s.impact_score || 0), 0);
+    const localImpact = localSols.reduce((acc, s) => acc + (s.final_score || 0), 0);
+    const aiValues = [
+      ...challengeSubs.map((s) => s.ai_score || 0),
+      ...localSols.map((s) => s.ai_score || 0)
+    ];
+    const intelligence = aiValues.length
+      ? aiValues.reduce((a, b) => a + b, 0) / aiValues.length
+      : 0;
+    user.impact_score = Number((challengeImpact + localImpact).toFixed(1));
+    user.intelligence_score = Number(intelligence.toFixed(1));
+    user.innovation_rank = getInnovationRank(user.intelligence_score);
+    user.civilization_level = getLevelFromContribution(user.impact_score);
+  });
+
+  const sorted = [...impactDb.Users].sort((a, b) => (b.impact_score || 0) - (a.impact_score || 0));
+  sorted.forEach((u, idx) => {
+    const target = impactDb.Users.find((x) => x.id === u.id);
+    if (target) target.rank = idx + 1;
+  });
+}
+
+async function evaluateAiNovelty(solutionText) {
+  const key = sanitize(openaiKeyInput.value);
+  if (key) {
+    try {
+      const res = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${key}`
+        },
+        body: JSON.stringify({
+          model: 'gpt-4.1-mini',
+          temperature: 0.2,
+          messages: [
+            {
+              role: 'system',
+              content: 'Return strict JSON: {"innovation":0-100,"logical_consistency":0-100,"practicality":0-100}.'
+            },
+            { role: 'user', content: `Rate this proposed solution:\n${solutionText}` }
+          ]
+        })
+      });
+      const data = await res.json();
+      const content = data?.choices?.[0]?.message?.content || '{}';
+      const parsed = JSON.parse(content.replace(/```json|```/g, '').trim());
+      const innovation = Math.min(100, Math.max(0, Number(parsed.innovation) || 0));
+      const logical = Math.min(100, Math.max(0, Number(parsed.logical_consistency) || 0));
+      const practicality = Math.min(100, Math.max(0, Number(parsed.practicality) || 0));
+      return { innovation, logical, practicality };
+    } catch {}
+  }
+
+  const tokens = sanitize(solutionText).toLowerCase().split(/\s+/).filter(Boolean);
+  const unique = new Set(tokens).size;
+  const complexity = Math.min(100, unique * 1.8);
+  const hasNumbers = /\d/.test(solutionText) ? 10 : 0;
+  const innovation = Math.min(100, 35 + complexity * 0.5 + hasNumbers);
+  const logical = Math.min(100, 30 + (tokens.length > 40 ? 28 : tokens.length * 0.7));
+  const practicality = Math.min(100, 25 + (/cost|timeline|resource|risk|implement/i.test(solutionText) ? 45 : 24));
+  return { innovation, logical, practicality };
+}
+
+function evaluateLocalAi(solutionText, estimatedCost, sustainability) {
+  const base = sanitize(solutionText).length;
+  const practicality = Math.min(100, 30 + (base / 4));
+  const costEfficiency = Math.max(0, Math.min(100, 100 - Math.min(estimatedCost / 1000, 100)));
+  const longTerm = Math.min(100, Math.max(0, sustainability));
+  const scalability = Math.min(100, 35 + (base / 5));
+  const aiScore = (practicality * 0.3) + (costEfficiency * 0.2) + (longTerm * 0.3) + (scalability * 0.2);
+  return {
+    practicality: Number(practicality.toFixed(1)),
+    costEfficiency: Number(costEfficiency.toFixed(1)),
+    longTerm: Number(longTerm.toFixed(1)),
+    scalability: Number(scalability.toFixed(1)),
+    aiScore: Number(aiScore.toFixed(1))
+  };
+}
+
+const SCIENTISTS = [
+  {
+    rank: 1,
+    name: 'Isaac Newton',
+    score: 100,
+    years: '1643-1727',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d4/Sir_Isaac_Newton_%281643-1727%29.jpg/320px-Sir_Isaac_Newton_%281643-1727%29.jpg',
+    discoveries: ['Laws of motion', 'Universal gravitation', 'Calculus foundations']
+  },
+  {
+    rank: 2,
+    name: 'Albert Einstein',
+    score: 99,
+    years: '1879-1955',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d3/Albert_Einstein_Head.jpg/320px-Albert_Einstein_Head.jpg',
+    discoveries: ['General relativity', 'Photoelectric effect', 'Mass-energy equivalence']
+  },
+  {
+    rank: 3,
+    name: 'Marie Curie',
+    score: 98,
+    years: '1867-1934',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/69/Marie_Curie_c1920.jpg/320px-Marie_Curie_c1920.jpg',
+    discoveries: ['Radioactivity research', 'Discovery of polonium', 'Discovery of radium']
+  },
+  {
+    rank: 4,
+    name: 'Galileo Galilei',
+    score: 97,
+    years: '1564-1642',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/21/Galileo_Galilei_2.jpg/320px-Galileo_Galilei_2.jpg',
+    discoveries: ['Telescopic astronomy', 'Jupiter moons observation', 'Kinematics work']
+  },
+  {
+    rank: 5,
+    name: 'Charles Darwin',
+    score: 96,
+    years: '1809-1882',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/38/Charles_Darwin_by_Julia_Margaret_Cameron_2.jpg/320px-Charles_Darwin_by_Julia_Margaret_Cameron_2.jpg',
+    discoveries: ['Theory of evolution', 'Natural selection', 'Common descent']
+  },
+  {
+    rank: 6,
+    name: 'Nikola Tesla',
+    score: 95,
+    years: '1856-1943',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d4/N.Tesla.JPG/320px-N.Tesla.JPG',
+    discoveries: ['AC power systems', 'Induction motor', 'Tesla coil']
+  },
+  {
+    rank: 7,
+    name: 'Rosalind Franklin',
+    score: 94,
+    years: '1920-1958',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a0/Rosalind_Franklin.jpg/320px-Rosalind_Franklin.jpg',
+    discoveries: ['X-ray crystallography of DNA', 'Photo 51 evidence', 'Virus structure studies']
+  },
+  {
+    rank: 8,
+    name: 'Ada Lovelace',
+    score: 93,
+    years: '1815-1852',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a4/Ada_Lovelace_portrait.jpg/320px-Ada_Lovelace_portrait.jpg',
+    discoveries: ['First computer algorithm', 'Analytical Engine notes', 'Vision of general-purpose computing']
+  },
+  {
+    rank: 9,
+    name: 'Dmitri Mendeleev',
+    score: 92,
+    years: '1834-1907',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/54/Dmitri_Mendeleev_1890s.jpg/320px-Dmitri_Mendeleev_1890s.jpg',
+    discoveries: ['Periodic table formulation', 'Prediction of undiscovered elements', 'Atomic property trends']
+  },
+  {
+    rank: 10,
+    name: 'Katherine Johnson',
+    score: 91,
+    years: '1918-2020',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6d/Katherine_Johnson_1983.jpg/320px-Katherine_Johnson_1983.jpg',
+    discoveries: ['Orbital mechanics at NASA', 'Mercury mission calculations', 'Apollo trajectory analysis']
+  },
+  {
+    rank: 11,
+    name: 'James Clerk Maxwell',
+    score: 90,
+    years: '1831-1879',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b0/James_Clerk_Maxwell.png/320px-James_Clerk_Maxwell.png',
+    discoveries: ['Electromagnetic field theory', 'Maxwell equations', 'Kinetic theory contributions']
+  },
+  {
+    rank: 12,
+    name: 'Michael Faraday',
+    score: 90,
+    years: '1791-1867',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7e/Michael_Faraday_1842.jpg/320px-Michael_Faraday_1842.jpg',
+    discoveries: ['Electromagnetic induction', 'Laws of electrolysis', 'Faraday cage']
+  },
+  {
+    rank: 13,
+    name: 'Niels Bohr',
+    score: 89,
+    years: '1885-1962',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6d/Niels_Bohr.jpg/320px-Niels_Bohr.jpg',
+    discoveries: ['Bohr atomic model', 'Quantum theory development', 'Complementarity principle']
+  },
+  {
+    rank: 14,
+    name: 'Max Planck',
+    score: 89,
+    years: '1858-1947',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c7/Max_Planck_1933.jpg/320px-Max_Planck_1933.jpg',
+    discoveries: ['Quantum hypothesis', 'Planck constant', 'Black-body radiation law']
+  },
+  {
+    rank: 15,
+    name: 'Richard Feynman',
+    score: 88,
+    years: '1918-1988',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/42/Richard_Feynman_Nobel.jpg/320px-Richard_Feynman_Nobel.jpg',
+    discoveries: ['Quantum electrodynamics', 'Feynman diagrams', 'Path integral formulation']
+  },
+  {
+    rank: 16,
+    name: 'Erwin Schrodinger',
+    score: 88,
+    years: '1887-1961',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2e/Erwin_Schr%C3%B6dinger_%281933%29.jpg/320px-Erwin_Schr%C3%B6dinger_%281933%29.jpg',
+    discoveries: ['Wave equation', 'Quantum mechanics foundations', 'Schrodinger cat thought experiment']
+  },
+  {
+    rank: 17,
+    name: 'Werner Heisenberg',
+    score: 87,
+    years: '1901-1976',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f8/Bundesarchiv_Bild183-R57262%2C_Werner_Heisenberg.jpg/320px-Bundesarchiv_Bild183-R57262%2C_Werner_Heisenberg.jpg',
+    discoveries: ['Uncertainty principle', 'Matrix mechanics', 'Quantum theory advances']
+  },
+  {
+    rank: 18,
+    name: 'Paul Dirac',
+    score: 87,
+    years: '1902-1984',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b7/Paul_Dirac_1933.jpg/320px-Paul_Dirac_1933.jpg',
+    discoveries: ['Dirac equation', 'Prediction of antimatter', 'Quantum field theory contributions']
+  },
+  {
+    rank: 19,
+    name: 'Enrico Fermi',
+    score: 86,
+    years: '1901-1954',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e2/Enrico_Fermi_1943-49.jpg/320px-Enrico_Fermi_1943-49.jpg',
+    discoveries: ['First nuclear reactor', 'Fermi-Dirac statistics', 'Weak interaction theory']
+  },
+  {
+    rank: 20,
+    name: 'Lise Meitner',
+    score: 86,
+    years: '1878-1968',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6f/Lise_Meitner.jpg/320px-Lise_Meitner.jpg',
+    discoveries: ['Nuclear fission explanation', 'Radioactivity studies', 'Protactinium co-discovery']
+  },
+  {
+    rank: 21,
+    name: 'Gregor Mendel',
+    score: 85,
+    years: '1822-1884',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/87/Gregor_Mendel_2.jpg/320px-Gregor_Mendel_2.jpg',
+    discoveries: ['Laws of inheritance', 'Pea plant genetics', 'Foundation of genetics']
+  },
+  {
+    rank: 22,
+    name: 'Louis Pasteur',
+    score: 85,
+    years: '1822-1895',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/15/Louis_Pasteur%2C_foto_av_F%C3%A9lix_Nadar%2C_Crisco_edit.jpg/320px-Louis_Pasteur%2C_foto_av_F%C3%A9lix_Nadar%2C_Crisco_edit.jpg',
+    discoveries: ['Germ theory', 'Pasteurization', 'Rabies vaccine development']
+  },
+  {
+    rank: 23,
+    name: 'Robert Koch',
+    score: 84,
+    years: '1843-1910',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1c/Robert_Koch.jpg/320px-Robert_Koch.jpg',
+    discoveries: ['Koch postulates', 'Tuberculosis bacterium', 'Cholera pathogen identification']
+  },
+  {
+    rank: 24,
+    name: 'Alexander Fleming',
+    score: 84,
+    years: '1881-1955',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d3/Alexander_Fleming_3.jpg/320px-Alexander_Fleming_3.jpg',
+    discoveries: ['Penicillin discovery', 'Antibiotic era start', 'Lysozyme research']
+  },
+  {
+    rank: 25,
+    name: 'Jonas Salk',
+    score: 83,
+    years: '1914-1995',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/59/Jonas_Salk_candid.jpg/320px-Jonas_Salk_candid.jpg',
+    discoveries: ['Polio vaccine', 'Vaccine field impact', 'Public health immunization advances']
+  },
+  {
+    rank: 26,
+    name: 'Barbara McClintock',
+    score: 83,
+    years: '1902-1992',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d1/Barbara_McClintock%2C_1983.jpg/320px-Barbara_McClintock%2C_1983.jpg',
+    discoveries: ['Transposable elements', 'Genetic regulation', 'Cytogenetics breakthroughs']
+  },
+  {
+    rank: 27,
+    name: 'Linus Pauling',
+    score: 82,
+    years: '1901-1994',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/96/Linus_Pauling_1962.jpg/320px-Linus_Pauling_1962.jpg',
+    discoveries: ['Chemical bond nature', 'Protein structure insights', 'Electronegativity scale']
+  },
+  {
+    rank: 28,
+    name: 'Dorothy Hodgkin',
+    score: 82,
+    years: '1910-1994',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/08/Dorothy_Hodgkin.jpg/320px-Dorothy_Hodgkin.jpg',
+    discoveries: ['Vitamin B12 structure', 'Insulin structure', 'X-ray crystallography advances']
+  },
+  {
+    rank: 29,
+    name: 'Chien-Shiung Wu',
+    score: 81,
+    years: '1912-1997',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6f/Chien-Shiung_Wu_%281962%29.jpg/320px-Chien-Shiung_Wu_%281962%29.jpg',
+    discoveries: ['Parity violation experiment', 'Beta decay research', 'Nuclear physics advances']
+  },
+  {
+    rank: 30,
+    name: 'Subrahmanyan Chandrasekhar',
+    score: 81,
+    years: '1910-1995',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7f/Subrahmanyan_Chandrasekhar.gif/320px-Subrahmanyan_Chandrasekhar.gif',
+    discoveries: ['Chandrasekhar limit', 'Stellar evolution theory', 'Black hole mathematics']
+  },
+  {
+    rank: 31,
+    name: 'Edwin Hubble',
+    score: 80,
+    years: '1889-1953',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/Edwin_Hubble%2C_1931.jpg/320px-Edwin_Hubble%2C_1931.jpg',
+    discoveries: ['Expanding universe evidence', 'Hubble law', 'Galaxy classification']
+  },
+  {
+    rank: 32,
+    name: 'Carl Linnaeus',
+    score: 80,
+    years: '1707-1778',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/bb/Carl_von_Linn%C3%A9.jpg/320px-Carl_von_Linn%C3%A9.jpg',
+    discoveries: ['Binomial nomenclature', 'Taxonomic hierarchy', 'Modern classification system']
+  },
+  {
+    rank: 33,
+    name: 'Antoine Lavoisier',
+    score: 79,
+    years: '1743-1794',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/98/Antoine-Laurent_de_Lavoisier.jpg/320px-Antoine-Laurent_de_Lavoisier.jpg',
+    discoveries: ['Conservation of mass', 'Modern chemical nomenclature', 'Oxygen role in combustion']
+  },
+  {
+    rank: 34,
+    name: 'Blaise Pascal',
+    score: 79,
+    years: '1623-1662',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/98/Blaise_pascal.jpg/320px-Blaise_pascal.jpg',
+    discoveries: ['Pascal law', 'Probability theory foundations', 'Early computing machine']
+  },
+  {
+    rank: 35,
+    name: 'Johannes Kepler',
+    score: 78,
+    years: '1571-1630',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d4/Johannes_Kepler_1610.jpg/320px-Johannes_Kepler_1610.jpg',
+    discoveries: ['Laws of planetary motion', 'Optics contributions', 'Astronomical tables']
+  },
+  {
+    rank: 36,
+    name: 'Christiaan Huygens',
+    score: 78,
+    years: '1629-1695',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/69/Christiaan_Huygens-painting.jpeg/320px-Christiaan_Huygens-painting.jpeg',
+    discoveries: ['Wave theory of light', 'Saturn moon Titan discovery', 'Pendulum clock']
+  },
+  {
+    rank: 37,
+    name: 'Srinivasa Ramanujan',
+    score: 77,
+    years: '1887-1920',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Srinivasa_Ramanujan_-_OPC_-_1.jpg/320px-Srinivasa_Ramanujan_-_OPC_-_1.jpg',
+    discoveries: ['Infinite series identities', 'Partition function advances', 'Number theory formulas']
+  },
+  {
+    rank: 38,
+    name: 'Alan Turing',
+    score: 77,
+    years: '1912-1954',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Alan_Turing_Aged_16.jpg/320px-Alan_Turing_Aged_16.jpg',
+    discoveries: ['Turing machine concept', 'Foundations of computer science', 'Codebreaking methods']
+  },
+  {
+    rank: 39,
+    name: 'John von Neumann',
+    score: 76,
+    years: '1903-1957',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/46/Von_Neumann_1956.jpg/320px-Von_Neumann_1956.jpg',
+    discoveries: ['Stored-program architecture', 'Game theory', 'Computational mathematics']
+  },
+  {
+    rank: 40,
+    name: 'Grace Hopper',
+    score: 76,
+    years: '1906-1992',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/37/Grace_Hopper_and_UNIVAC.jpg/320px-Grace_Hopper_and_UNIVAC.jpg',
+    discoveries: ['Compiler development', 'COBOL leadership', 'Software engineering practices']
+  },
+  {
+    rank: 41,
+    name: 'Tim Berners-Lee',
+    score: 75,
+    years: '1955-present',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4f/Tim_Berners-Lee_CP_2.jpg/320px-Tim_Berners-Lee_CP_2.jpg',
+    discoveries: ['World Wide Web invention', 'HTTP and HTML standards', 'Web architecture']
+  },
+  {
+    rank: 42,
+    name: 'Jane Goodall',
+    score: 75,
+    years: '1934-present',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/Jane_Goodall_2015.jpg/320px-Jane_Goodall_2015.jpg',
+    discoveries: ['Chimpanzee behavior studies', 'Tool use observations', 'Primate social research']
+  },
+  {
+    rank: 43,
+    name: 'Rachel Carson',
+    score: 74,
+    years: '1907-1964',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a2/Rachel_Carson.jpg/320px-Rachel_Carson.jpg',
+    discoveries: ['Environmental science advocacy', 'Pesticide impact evidence', 'Ecosystem awareness']
+  },
+  {
+    rank: 44,
+    name: 'Tu Youyou',
+    score: 74,
+    years: '1930-present',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1c/Tu_Youyou_5010-2015.jpg/320px-Tu_Youyou_5010-2015.jpg',
+    discoveries: ['Artemisinin discovery', 'Malaria treatment advances', 'Natural product pharmacology']
+  },
+  {
+    rank: 45,
+    name: 'Jennifer Doudna',
+    score: 73,
+    years: '1964-present',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0f/Jennifer_Doudna_2020.jpg/320px-Jennifer_Doudna_2020.jpg',
+    discoveries: ['CRISPR-Cas9 development', 'Genome editing methods', 'RNA structure studies']
+  },
+  {
+    rank: 46,
+    name: 'Emmanuelle Charpentier',
+    score: 73,
+    years: '1968-present',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/68/Emmanuelle_Charpentier_2015.jpg/320px-Emmanuelle_Charpentier_2015.jpg',
+    discoveries: ['CRISPR-Cas9 co-development', 'Bacterial RNA mechanisms', 'Gene editing innovation']
+  },
+  {
+    rank: 47,
+    name: 'Stephen Hawking',
+    score: 72,
+    years: '1942-2018',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/Stephen_Hawking.StarChild.jpg/320px-Stephen_Hawking.StarChild.jpg',
+    discoveries: ['Hawking radiation', 'Black hole thermodynamics', 'Cosmology models']
+  },
+  {
+    rank: 48,
+    name: 'Vera Rubin',
+    score: 72,
+    years: '1928-2016',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/96/Vera_Rubin.jpg/320px-Vera_Rubin.jpg',
+    discoveries: ['Galaxy rotation curves', 'Dark matter evidence', 'Observational cosmology']
+  },
+  {
+    rank: 49,
+    name: 'Abdus Salam',
+    score: 71,
+    years: '1926-1996',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0f/Abdus_Salam_1987.jpg/320px-Abdus_Salam_1987.jpg',
+    discoveries: ['Electroweak unification', 'Theoretical physics advances', 'Science institution building']
+  },
+  {
+    rank: 50,
+    name: 'C. V. Raman',
+    score: 71,
+    years: '1888-1970',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6e/Sir_CV_Raman.JPG/320px-Sir_CV_Raman.JPG',
+    discoveries: ['Raman effect', 'Light scattering research', 'Molecular spectroscopy']
+  }
+];
+
+function fallbackScientistPhoto(name) {
+  const initials = name
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="220" height="280" viewBox="0 0 220 280">
+    <defs>
+      <linearGradient id="g" x1="0" x2="1" y1="0" y2="1">
+        <stop offset="0%" stop-color="#2f4f73"/>
+        <stop offset="100%" stop-color="#1d2a3e"/>
+      </linearGradient>
+    </defs>
+    <rect width="220" height="280" fill="url(#g)"/>
+    <text x="50%" y="53%" text-anchor="middle" fill="#e9f5ff" font-size="76" font-family="Arial, sans-serif" font-weight="700">${initials}</text>
+  </svg>`;
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+}
+
+const SCIENTIST_WIKI_OVERRIDES = {
+  'C. V. Raman': 'C. V. Raman',
+  'Erwin Schrodinger': 'Erwin Schrödinger',
+  'Tim Berners-Lee': 'Tim Berners-Lee',
+  'Chien-Shiung Wu': 'Chien-Shiung Wu',
+  'Subrahmanyan Chandrasekhar': 'Subrahmanyan Chandrasekhar',
+  'John von Neumann': 'John von Neumann'
+};
+
+function saveScientistPhotoCache() {
+  localStorage.setItem(SCIENTIST_PHOTO_CACHE_KEY, JSON.stringify(scientistPhotoCache));
+}
+
+async function fetchScientistPhotoFromWeb(name) {
+  const title = SCIENTIST_WIKI_OVERRIDES[name] || name;
+
+  async function queryByTitle(pageTitle) {
+    const endpoint = `https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&piprop=thumbnail&pithumbsize=360&format=json&origin=*&titles=${encodeURIComponent(pageTitle)}`;
+    const res = await fetch(endpoint);
+    if (!res.ok) return '';
+    const data = await res.json();
+    const pages = data?.query?.pages || {};
+    const firstPage = Object.values(pages)[0];
+    return firstPage?.thumbnail?.source || '';
+  }
+
+  async function queryBySearch(searchText) {
+    const endpoint = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(searchText)}&srlimit=1&format=json&origin=*`;
+    const res = await fetch(endpoint);
+    if (!res.ok) return '';
+    const data = await res.json();
+    const resultTitle = data?.query?.search?.[0]?.title;
+    if (!resultTitle) return '';
+    return queryByTitle(resultTitle);
+  }
+
+  try {
+    const direct = await queryByTitle(title);
+    if (direct) return direct;
+    const searched = await queryBySearch(`${title} scientist`);
+    return searched || '';
+  } catch {
+    return '';
+  }
+}
+
+async function getScientistPhoto(name, fallbackUrl) {
+  if (scientistPhotoCache[name]) return scientistPhotoCache[name];
+  const webPhoto = await fetchScientistPhotoFromWeb(name);
+  const resolved = webPhoto || fallbackUrl || fallbackScientistPhoto(name);
+  scientistPhotoCache[name] = resolved;
+  saveScientistPhotoCache();
+  return resolved;
+}
+
+function stripHtml(input = '') {
+  return input
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function toDate(value) {
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? new Date(0) : d;
+}
+
+function relativeTime(date) {
+  const now = new Date();
+  const diff = Math.floor((now - date) / 1000);
+  if (diff < 60) return 'just now';
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+  return `${Math.floor(diff / 86400)}d ago`;
+}
+
+async function fetchSource(source) {
+  const endpoint = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(source.url)}`;
+  const res = await fetch(endpoint);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+  const data = await res.json();
+  if (!data || data.status !== 'ok' || !Array.isArray(data.items)) {
+    throw new Error(data?.message || 'Bad feed response');
+  }
+
+  return data.items.map((item) => ({
+    title: item.title || 'Untitled update',
+    summary: stripHtml(item.description || item.content || ''),
+    link: item.link || source.url,
+    date: toDate(item.pubDate),
+    source: source.name,
+    field: source.field
+  }));
+}
+
+function dedupe(items) {
+  const seen = new Set();
+  return items.filter((item) => {
+    const key = `${item.title}|${item.link}`.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function isHot(item) {
+  const ageHours = (Date.now() - item.date.getTime()) / (1000 * 60 * 60);
+  return ageHours <= HOT_WINDOW_HOURS;
+}
+
+function getTopics(items) {
+  return ['All', ...new Set(items.map((item) => item.field))];
+}
+
+function buildTopics(items) {
+  const topics = getTopics(items);
+  topicsEl.innerHTML = '';
+  topics.forEach((topic) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `topic-btn${selectedTopic === topic ? ' active' : ''}`;
+    btn.textContent = topic;
+    btn.addEventListener('click', () => {
+      selectedTopic = topic;
+      applyFilters();
+    });
+    topicsEl.appendChild(btn);
+  });
+}
+
+function applyFilters() {
+  let filtered = [...allItems];
+  if (selectedTopic !== 'All') {
+    filtered = filtered.filter((item) => item.field === selectedTopic);
+  }
+  if (hotOnly) {
+    filtered = filtered.filter(isHot);
+  }
+  render(filtered);
+}
+
+function render(items) {
+  feedEl.innerHTML = '';
+
+  if (!items.length) {
+    feedEl.innerHTML = '<div class="card" style="opacity:1;transform:none;">No live items available right now.</div>';
+    return;
+  }
+
+  items.forEach((item, idx) => {
+    const card = document.createElement('article');
+    const hot = isHot(item);
+    card.className = `card${hot ? ' hot' : ''}`;
+    card.style.animationDelay = `${Math.min(idx * 35, 350)}ms`;
+
+    const summary = item.summary.length > 220 ? `${item.summary.slice(0, 220)}...` : item.summary;
+    const hotPill = hot ? '<span class="hot-pill">HOT</span>' : '';
+
+    card.innerHTML = `
+      <div class="topline">
+        <span class="badge">${item.field}</span>
+        <span class="source">${item.source}</span>
+      </div>
+      <h2>${item.title}</h2>
+      <p>${summary || 'Open source article for full details.'}</p>
+      <div class="meta">Published ${relativeTime(item.date)} (${item.date.toLocaleString()}) ${hotPill}</div>
+      <a href="${item.link}" target="_blank" rel="noopener noreferrer">Read source</a>
+    `;
+
+    feedEl.appendChild(card);
+  });
+}
+
+async function renderScientists() {
+  scientistGrid.innerHTML = '';
+  const photos = await Promise.all(
+    SCIENTISTS.map((person) => getScientistPhoto(person.name, person.photo))
+  );
+  SCIENTISTS.forEach((person, idx) => {
+    const card = document.createElement('article');
+    card.className = 'scientist-card';
+    card.style.transitionDelay = `${Math.min(idx * 30, 300)}ms`;
+    const photo = photos[idx] || person.photo || fallbackScientistPhoto(person.name);
+
+    card.innerHTML = `
+      <div class="scientist-head">
+        <img class="scientist-photo" src="${photo}" alt="${person.name}" onerror="this.onerror=null;this.src='${fallbackScientistPhoto(person.name)}';">
+        <div class="scientist-meta">
+          <div class="rank">#${person.rank} Top Scientist</div>
+          <h3>${person.name}</h3>
+          <div class="source">${person.years}</div>
+          <div class="score">🔥 Impact Score: <strong>${person.score}</strong>/100</div>
+          <div class="score-track"><div class="score-fill" style="width:${person.score}%"></div></div>
+          <p class="discovery"><strong>Discovery Highlights:</strong> ${person.discoveries.join(', ')}.</p>
+        </div>
+      </div>
+    `;
+    scientistGrid.appendChild(card);
+  });
+  setupScientistScrollAnimations();
+}
+
+function setupScientistScrollAnimations() {
+  if (scientistObserver) scientistObserver.disconnect();
+  const cards = scientistGrid.querySelectorAll('.scientist-card');
+  cards.forEach((card) => card.classList.remove('in-view'));
+
+  const observerOptions = {
+    root: scientistScroll || null,
+    threshold: 0.14,
+    rootMargin: '0px 0px -10% 0px'
+  };
+
+  scientistObserver = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('in-view');
+        scientistObserver.unobserve(entry.target);
+      }
+    });
+  }, observerOptions);
+
+  cards.forEach((card) => scientistObserver.observe(card));
+}
+
+function setPortal(mode) {
+  const showNews = mode === 'news';
+  const showScientists = mode === 'scientists';
+  const showLab = mode === 'lab';
+  const showImpact = mode === 'impact';
+  const showLocal = mode === 'local';
+  newsPortal.classList.toggle('active', showNews);
+  scientistPortal.classList.toggle('active', showScientists);
+  labPortal.classList.toggle('active', showLab);
+  impactPortal.classList.toggle('active', showImpact);
+  localPortal.classList.toggle('active', showLocal);
+  newsTab.classList.toggle('active', showNews);
+  scientistTab.classList.toggle('active', showScientists);
+  labTab.classList.toggle('active', showLab);
+  impactTab.classList.toggle('active', showImpact);
+  localTab.classList.toggle('active', showLocal);
+  footerNoteEl.textContent = showNews
+    ? 'Auto-refresh every 10 minutes.'
+    : showScientists
+      ? 'Scientist Celebs portal is static and curated.'
+      : showLab
+        ? 'Mini Experiment Lab is interactive and runs in-browser.'
+        : showImpact
+          ? 'Impact Hub tracks global challenges, local solutions, and user contribution.'
+          : 'Local Problem Solver maps regional challenges and crowdsourced solutions.';
+  if (showScientists) {
+    setTimeout(setupScientistScrollAnimations, 60);
+  }
+}
+
+function createLabTextures(scene) {
+  if (scene.textures.exists('worker-body-physics')) return;
+  const g = scene.make.graphics({ x: 0, y: 0, add: false });
+
+  g.clear();
+  g.fillStyle(0x000000, 0.35);
+  g.fillEllipse(30, 12, 54, 16);
+  g.generateTexture('lab-shadow', 60, 24);
+
+  g.clear();
+  g.fillStyle(0x1f2d40, 1);
+  g.fillRect(15, 50, 10, 28);
+  g.fillRect(39, 50, 10, 28);
+  g.fillStyle(0xd4dce6, 1);
+  g.fillRect(18, 18, 28, 34);
+  g.fillStyle(0xb9c9dc, 1);
+  g.fillRect(22, 16, 20, 6);
+  g.fillStyle(0xf1c9a6, 1);
+  g.fillCircle(32, 11, 10);
+  g.fillStyle(0x385f86, 1);
+  g.fillRect(24, 8, 16, 6);
+  g.generateTexture('worker-body-physics', 64, 86);
+
+  g.clear();
+  g.fillStyle(0x2c2638, 1);
+  g.fillRect(15, 50, 10, 28);
+  g.fillRect(39, 50, 10, 28);
+  g.fillStyle(0xe8e1d8, 1);
+  g.fillRect(18, 18, 28, 34);
+  g.fillStyle(0xccb8a0, 1);
+  g.fillRect(22, 16, 20, 6);
+  g.fillStyle(0xf2cfaa, 1);
+  g.fillCircle(32, 11, 10);
+  g.fillStyle(0x6f4e2f, 1);
+  g.fillRect(24, 8, 16, 6);
+  g.generateTexture('worker-body-chem', 64, 86);
+
+  g.clear();
+  g.fillStyle(0xc8c8c8, 1);
+  g.fillRect(2, 3, 20, 6);
+  g.fillStyle(0x8f8f8f, 0.6);
+  g.fillRect(3, 4, 18, 2);
+  g.generateTexture('worker-arm', 24, 12);
+
+  g.clear();
+  g.fillStyle(0x2e3d4f, 1);
+  g.fillRect(0, 18, 220, 18);
+  g.fillStyle(0x1d2a36, 1);
+  g.fillRect(0, 36, 220, 28);
+  g.generateTexture('phys-table', 220, 68);
+
+  g.clear();
+  g.fillStyle(0x26394e, 1);
+  g.fillRect(0, 0, 152, 126);
+  g.fillStyle(0x7da6d2, 0.85);
+  g.fillRect(16, 34, 120, 8);
+  g.fillRect(16, 74, 120, 8);
+  g.generateTexture('phys-shelf', 152, 126);
+
+  g.clear();
+  g.fillStyle(0x9bcaf5, 1);
+  g.fillRect(2, 2, 20, 20);
+  g.fillStyle(0x6ea6dc, 0.8);
+  g.fillRect(4, 4, 16, 5);
+  g.generateTexture('phys-weight', 24, 24);
+
+  g.clear();
+  g.fillStyle(0xffb380, 1);
+  g.fillRect(2, 2, 12, 12);
+  g.generateTexture('phys-marker', 16, 16);
+
+  g.clear();
+  g.fillStyle(0x4c3a30, 1);
+  g.fillRect(0, 18, 220, 18);
+  g.fillStyle(0x2d221b, 1);
+  g.fillRect(0, 36, 220, 28);
+  g.generateTexture('chem-table', 220, 68);
+
+  g.clear();
+  g.fillStyle(0x3a2a25, 1);
+  g.fillRect(0, 0, 152, 126);
+  g.fillStyle(0xd9a483, 0.9);
+  g.fillRect(14, 36, 124, 8);
+  g.fillRect(14, 76, 124, 8);
+  g.generateTexture('chem-shelf', 152, 126);
+
+  g.clear();
+  g.fillStyle(0x93ddff, 0.95);
+  g.fillRect(10, 2, 10, 8);
+  g.fillRect(8, 10, 14, 2);
+  g.fillRect(4, 12, 22, 18);
+  g.generateTexture('chem-flask', 30, 32);
+
+  g.clear();
+  g.fillStyle(0x8de2aa, 0.9);
+  g.fillRect(3, 4, 24, 22);
+  g.fillStyle(0xb3ffd0, 0.7);
+  g.fillRect(6, 7, 18, 4);
+  g.generateTexture('chem-beaker', 30, 30);
+
+  g.clear();
+  g.fillStyle(0xa8ffd6, 1);
+  g.fillCircle(4, 4, 3);
+  g.generateTexture('chem-bubble', 8, 8);
+  g.destroy();
+}
+
+function buildLabCharacter(scene, x, y, variant) {
+  const shadow = scene.add.image(0, 30, 'lab-shadow').setAlpha(0.7);
+  const body = scene.add.image(0, -6, variant === 'physics' ? 'worker-body-physics' : 'worker-body-chem');
+  const arm = scene.add.image(14, -4, 'worker-arm').setOrigin(0.15, 0.5);
+  const person = scene.add.container(x, y, [shadow, body, arm]);
+  return { person, arm };
+}
+
+function initLabAtmospheres() {
+  if (typeof Phaser === 'undefined') {
+    physicsLabWorld.textContent = 'Visual engine unavailable in this browser session.';
+    chemLabWorld.textContent = 'Visual engine unavailable in this browser session.';
+    return;
+  }
+
+  if (physicsLabGame) physicsLabGame.destroy(true);
+  if (chemistryLabGame) chemistryLabGame.destroy(true);
+  physicsLabWorld.innerHTML = '';
+  chemLabWorld.innerHTML = '';
+
+  const baseConfig = {
+    type: Phaser.AUTO,
+    width: 680,
+    height: 220,
+    transparent: true
+  };
+
+  physicsLabGame = new Phaser.Game({
+    ...baseConfig,
+    parent: 'physicsLabWorld',
+    scene: {
+      create() {
+        const scene = this;
+        createLabTextures(scene);
+        scene.add.rectangle(340, 190, 700, 70, 0x1a2430, 0.75);
+        scene.add.rectangle(340, 170, 700, 6, 0x293d55, 0.9);
+        scene.add.image(130, 137, 'phys-table');
+        scene.add.image(548, 108, 'phys-shelf');
+        scene.add.circle(550, 79, 18, 0x8ad6ff, 0.22);
+
+        const weight = scene.add.image(94, 114, 'phys-weight');
+        const marker = scene.add.image(360, 112, 'phys-marker');
+        const { person, arm } = buildLabCharacter(scene, 64, 156, 'physics');
+
+        scene.tweens.add({
+          targets: person,
+          x: 124,
+          duration: 1400,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut'
+        });
+
+        scene.tweens.add({
+          targets: arm,
+          angle: { from: -25, to: 35 },
+          duration: 700,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut'
+        });
+
+        scene.tweens.timeline({
+          targets: weight,
+          loop: -1,
+          tweens: [
+            { x: 128, y: 132, duration: 950, ease: 'Sine.easeInOut' },
+            { x: 360, y: 112, duration: 1150, ease: 'Sine.easeInOut' },
+            { x: 94, y: 114, duration: 1200, ease: 'Sine.easeInOut', hold: 180 }
+          ]
+        });
+
+        scene.tweens.add({
+          targets: marker,
+          alpha: { from: 0.3, to: 1 },
+          duration: 900,
+          yoyo: true,
+          repeat: -1
+        });
+      }
+    }
+  });
+
+  chemistryLabGame = new Phaser.Game({
+    ...baseConfig,
+    parent: 'chemLabWorld',
+    scene: {
+      create() {
+        const scene = this;
+        createLabTextures(scene);
+        scene.add.rectangle(340, 190, 700, 70, 0x2b1f1a, 0.72);
+        scene.add.rectangle(340, 170, 700, 6, 0x5e3f30, 0.86);
+        scene.add.image(130, 139, 'chem-table');
+        scene.add.image(538, 96, 'chem-shelf');
+        scene.add.circle(540, 73, 20, 0xff9d6f, 0.24);
+
+        const flask = scene.add.image(532, 93, 'chem-flask');
+        const beaker = scene.add.image(326, 116, 'chem-beaker');
+        const bubbleA = scene.add.image(321, 105, 'chem-bubble');
+        const bubbleB = scene.add.image(330, 102, 'chem-bubble').setScale(0.8);
+        const { person, arm } = buildLabCharacter(scene, 420, 156, 'chem');
+
+        scene.tweens.add({
+          targets: person,
+          x: 500,
+          duration: 1500,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut'
+        });
+
+        scene.tweens.add({
+          targets: arm,
+          angle: { from: 30, to: -35 },
+          duration: 800,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut'
+        });
+
+        scene.tweens.timeline({
+          targets: flask,
+          loop: -1,
+          tweens: [
+            { x: 492, y: 134, duration: 900, ease: 'Sine.easeInOut' },
+            { x: 350, y: 114, angle: 30, duration: 1100, ease: 'Sine.easeInOut' },
+            { x: 532, y: 93, angle: 0, duration: 1200, ease: 'Sine.easeInOut', hold: 160 }
+          ]
+        });
+
+        scene.tweens.add({
+          targets: [beaker, bubbleA, bubbleB],
+          y: '-=8',
+          alpha: { from: 0.5, to: 1 },
+          duration: 620,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut'
+        });
+      }
+    }
+  });
+}
+
+function runPhysicsSimulation() {
+  const speed = Math.max(1, Number(speedInput.value) || 1);
+  const angleDeg = Math.min(89, Math.max(1, Number(angleInput.value) || 45));
+  const gravity = Math.max(1, Number(gravityInput.value) || 9.8);
+  const angle = (angleDeg * Math.PI) / 180;
+
+  const time = (2 * speed * Math.sin(angle)) / gravity;
+  const range = (speed * speed * Math.sin(2 * angle)) / gravity;
+  const maxHeight = (speed * speed * Math.sin(angle) * Math.sin(angle)) / (2 * gravity);
+
+  const ctx = trajectoryCanvas.getContext('2d');
+  const w = trajectoryCanvas.width;
+  const h = trajectoryCanvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  ctx.strokeStyle = 'rgba(205, 233, 255, 0.6)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(18, h - 20);
+  ctx.lineTo(w - 12, h - 20);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#82e1ff';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  const samples = 50;
+  for (let i = 0; i <= samples; i += 1) {
+    const t = (i / samples) * time;
+    const x = speed * Math.cos(angle) * t;
+    const y = speed * Math.sin(angle) * t - 0.5 * gravity * t * t;
+    const px = 18 + (x / Math.max(range, 1)) * (w - 32);
+    const py = (h - 20) - (y / Math.max(maxHeight, 1)) * (h - 38);
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  physicsResult.innerHTML = `
+    Flight time: <strong>${time.toFixed(2)} s</strong><br>
+    Horizontal range: <strong>${range.toFixed(2)} m</strong><br>
+    Max height: <strong>${maxHeight.toFixed(2)} m</strong>
+  `;
+}
+
+function runChemSimulation() {
+  const type = chemType.value;
+  const c = Math.min(1, Math.max(0.1, Number(chemConcentration.value) || 0.5));
+  const volume = Math.max(10, Number(chemVolume.value) || 250);
+  const dilutionFactor = Math.max(1, volume / 100);
+
+  let ph = 7;
+  let note = 'Stable ionic solution.';
+  if (type === 'acid') {
+    ph = Math.max(1, 7 - (c * 6) / Math.log10(dilutionFactor + 1));
+    note = 'Acidic solution: increased proton activity.';
+  } else if (type === 'base') {
+    ph = Math.min(13, 7 + (c * 6) / Math.log10(dilutionFactor + 1));
+    note = 'Basic solution: increased hydroxide activity.';
+  }
+
+  const conductivity = Math.min(100, Math.round((c * 70) + (volume / 20)));
+  chemResult.innerHTML = `
+    Estimated pH: <strong>${ph.toFixed(2)}</strong><br>
+    Conductivity index: <strong>${conductivity}/100</strong><br>
+    ${note}
+  `;
+}
+
+function runMathSimulation() {
+  const logical = Math.min(100, Math.max(0, Number(logicInput.value) || 0));
+  const abstraction = Math.min(100, Math.max(0, Number(abstractionInput.value) || 0));
+  const pattern = Math.min(100, Math.max(0, Number(patternInput.value) || 0));
+  const proof = Math.min(100, Math.max(0, Number(proofInput.value) || 0));
+  const model = Math.min(100, Math.max(0, Number(modelInput.value) || 0));
+
+  const index = (
+    (logical * 0.24) +
+    (abstraction * 0.18) +
+    (pattern * 0.22) +
+    (proof * 0.2) +
+    (model * 0.16)
+  );
+
+  let stage = 'Identify patterns';
+  if (index >= 45) stage = 'Generalize';
+  if (index >= 65) stage = 'Formalize';
+  if (index >= 82) stage = 'Prove';
+
+  mathResult.innerHTML = `
+    Structure Discovery Index: <strong>${index.toFixed(1)}/100</strong><br>
+    Active phase in discovery method: <strong>${stage}</strong><br>
+    Signal: stronger abstraction + proof raises formal mathematical discovery quality.
+  `;
+}
+
+function updateDomainSimulatorUI() {
+  const subject = domainSimSelect.value;
+  const profile = SUBJECT_PROFILES[subject];
+  if (!profile) return;
+
+  domainLabelA.textContent = `${profile.params[0]} (0-100)`;
+  domainLabelB.textContent = `${profile.params[1]} (0-100)`;
+  domainLabelC.textContent = `${profile.params[2]} (0-100)`;
+  domainLabelD.textContent = `${profile.params[3]} (0-100)`;
+  domainLabelE.textContent = `${profile.params[4]} (0-100)`;
+
+  domainInputA.value = profile.defaults[0];
+  domainInputB.value = profile.defaults[1];
+  domainInputC.value = profile.defaults[2];
+  domainInputD.value = profile.defaults[3];
+  domainInputE.value = profile.defaults[4];
+}
+
+function runDomainSimulation() {
+  const subject = domainSimSelect.value;
+  const profile = SUBJECT_PROFILES[subject];
+  if (!profile) return;
+
+  const a = Math.min(100, Math.max(0, Number(domainInputA.value) || 0));
+  const b = Math.min(100, Math.max(0, Number(domainInputB.value) || 0));
+  const c = Math.min(100, Math.max(0, Number(domainInputC.value) || 0));
+  const d = Math.min(100, Math.max(0, Number(domainInputD.value) || 0));
+  const e = Math.min(100, Math.max(0, Number(domainInputE.value) || 0));
+  const vals = [a, b, c, d, e];
+
+  const readiness = vals.reduce((acc, v, i) => acc + (v * profile.weights[i]), 0);
+  const robustness = (a * 0.2) + (b * 0.2) + (c * 0.2) + (d * 0.2) + (e * 0.2);
+  const discoveryPotential = (readiness * 0.6) + (robustness * 0.4);
+
+  let step = profile.method[0];
+  if (discoveryPotential >= 40) step = profile.method[1] || step;
+  if (discoveryPotential >= 65) step = profile.method[2] || step;
+  if (discoveryPotential >= 82) step = profile.method[3] || step;
+
+  domainResult.innerHTML = `
+    Subject: <strong>${profile.name}</strong><br>
+    Discovery readiness: <strong>${readiness.toFixed(1)}/100</strong><br>
+    System robustness: <strong>${robustness.toFixed(1)}/100</strong><br>
+    Discovery potential: <strong>${discoveryPotential.toFixed(1)}/100</strong><br>
+    Current method stage: <strong>${step}</strong>
+  `;
+}
+
+function runUniversalDiscoverySimulation() {
+  const subject = subjectSelect.value;
+  const knowledge = Math.min(100, Math.max(0, Number(knowledgeInput.value) || 0));
+  const creativity = Math.min(100, Math.max(0, Number(creativityInput.value) || 0));
+  const rigor = Math.min(100, Math.max(0, Number(rigorInput.value) || 0));
+  const risk = Math.min(100, Math.max(0, Number(riskInput.value) || 0));
+  const constraints = Math.min(100, Math.max(0, Number(resourceInput.value) || 0));
+  const constraintRelief = 100 - constraints;
+
+  const novelty = (creativity * 0.42) + (risk * 0.28) + (knowledge * 0.2) + (constraintRelief * 0.1);
+  const impact = (knowledge * 0.35) + (rigor * 0.3) + (constraintRelief * 0.2) + (creativity * 0.15);
+  const scalability = (constraintRelief * 0.45) + (rigor * 0.3) + (knowledge * 0.25);
+  const civilizationImpact = (impact * 0.45) + (scalability * 0.35) + (novelty * 0.2);
+
+  const total = (novelty * 0.25) + (impact * 0.3) + (scalability * 0.2) + (civilizationImpact * 0.25);
+  let phase = 'Observe reality';
+  if (total >= 35) phase = 'Detect anomaly';
+  if (total >= 50) phase = 'Create hypothesis';
+  if (total >= 65) phase = 'Test via logic/experiment';
+  if (total >= 78) phase = 'Validate';
+  if (total >= 90) phase = 'Scale impact';
+
+  const testModeMap = {
+    philosophy: 'logical coherence',
+    biology: 'experiment',
+    csai: 'iterative benchmark + performance',
+    engineering: 'real-world performance',
+    medicine: 'clinical validation',
+    economics: 'predictive accuracy'
+  };
+  const subjectNameMap = {
+    biology: 'Biology',
+    csai: 'Computer Science & AI',
+    engineering: 'Engineering',
+    medicine: 'Medicine',
+    economics: 'Economics',
+    philosophy: 'Philosophy'
+  };
+
+  discoveryResult.innerHTML = `
+    Subject: <strong>${subjectNameMap[subject]}</strong><br>
+    Test mode: <strong>${testModeMap[subject]}</strong><br>
+    Novelty score: <strong>${novelty.toFixed(1)}</strong> | Impact score: <strong>${impact.toFixed(1)}</strong><br>
+    Scalability score: <strong>${scalability.toFixed(1)}</strong> | Civilization impact score: <strong>${civilizationImpact.toFixed(1)}</strong><br>
+    Universal discovery index: <strong>${total.toFixed(1)}/100</strong><br>
+    Current formula phase: <strong>${phase}</strong>
+  `;
+}
+
+function setHubPanel(panelKey) {
+  selectedHubPanel = panelKey;
+  const panelMap = {
+    global: hubGlobalPanel,
+    board: hubBoardPanel,
+    dash: hubDashPanel
+  };
+  const btnMap = {
+    global: hubGlobalBtn,
+    board: hubBoardBtn,
+    dash: hubDashBtn
+  };
+  Object.entries(panelMap).forEach(([key, panel]) => panel.classList.toggle('active', key === panelKey));
+  Object.entries(btnMap).forEach(([key, btn]) => btn.classList.toggle('active', key === panelKey));
+}
+
+function renderChallengeList() {
+  challengeList.innerHTML = '';
+  impactDb.Challenges.forEach((challenge) => {
+    const card = document.createElement('div');
+    card.className = 'mini-item';
+    const selected = selectedChallengeId === challenge.id;
+    const bar = Math.max(10, Math.min(100, challenge.impact_weight));
+    card.innerHTML = `
+      <strong>${challenge.title}</strong><br>
+      <span class="tag">${challenge.organization_inspired}</span>
+      <span class="tag">${challenge.category}</span>
+      <div class="compact">Difficulty: ${challenge.difficulty_level}</div>
+      <div class="compact">Civilization Impact Meter</div>
+      <div class="meter"><span style="width:${bar}%;"></span></div>
+      <button type="button">${selected ? 'Selected' : 'Open Challenge'}</button>
+    `;
+    const btn = card.querySelector('button');
+    btn.disabled = selected;
+    btn.addEventListener('click', () => {
+      selectedChallengeId = challenge.id;
+      renderChallengeList();
+      renderChallengeDetail();
+    });
+    challengeList.appendChild(card);
+  });
+}
+
+function renderChallengeDetail() {
+  const challenge = impactDb.Challenges.find((c) => c.id === selectedChallengeId);
+  if (!challenge) {
+    challengeDetail.textContent = 'Select a challenge to start.';
+    return;
+  }
+  challengeDetail.innerHTML = `
+    <strong>${challenge.title}</strong><br>
+    <span class="tag">${challenge.organization_inspired}</span>
+    <div class="compact">${challenge.description}</div>
+    <div class="compact">Difficulty: ${challenge.difficulty_level} | Impact weight: ${challenge.impact_weight}</div>
+  `;
+}
+
+function getOrCreateUser() {
+  const name = sanitize(userNameInput.value);
+  const email = sanitize(userEmailInput.value).toLowerCase();
+  const country = sanitize(userCountryInput.value) || 'Unknown';
+  if (!name || !email) return null;
+
+  let user = impactDb.Users.find((u) => u.email === email);
+  if (!user) {
+    user = {
+      id: uid('u'),
+      name,
+      email,
+      country,
+      score: 0,
+      rank: 0,
+      intelligence_score: 0,
+      impact_score: 0,
+      innovation_rank: 'C',
+      civilization_level: 'Explorer'
+    };
+    impactDb.Users.push(user);
+  } else {
+    user.name = name;
+    user.country = country;
+  }
+  currentUserId = user.id;
+  saveImpactDb();
+  return user;
+}
+
+async function submitChallengeSolution() {
+  const user = getCurrentUser() || getOrCreateUser();
+  if (!user) {
+    challengeResult.textContent = 'Create profile first (name + email).';
+    return;
+  }
+  const challenge = impactDb.Challenges.find((c) => c.id === selectedChallengeId);
+  if (!challenge) {
+    challengeResult.textContent = 'Select a challenge first.';
+    return;
+  }
+
+  const solution = sanitize(challengeSolutionInput.value);
+  if (!validateStructuredText(solution, 60)) {
+    challengeResult.textContent = 'Structured input required: minimum 60 chars, clear logic, non-spam text.';
+    return;
+  }
+
+  const efficiency = Math.min(100, Math.max(0, Number(paramEfficiency.value) || 0));
+  const cost = Math.min(100, Math.max(0, Number(paramCost.value) || 0));
+  const risk = Math.min(100, Math.max(0, Number(paramRisk.value) || 0));
+  const resource = Math.min(100, Math.max(0, Number(paramResource.value) || 0));
+
+  const ai = await evaluateAiNovelty(solution);
+  const optimizationImprovement = (efficiency + (100 - cost) + (100 - risk) + (100 - resource)) / 4;
+  const feasibility = ((100 - risk) * 0.35) + ((100 - resource) * 0.35) + (ai.practicality * 0.3);
+  const aiNoveltyScore = (ai.innovation * 0.45) + (ai.logical * 0.35) + (ai.practicality * 0.2);
+  const finalScore = (optimizationImprovement * 0.4) + (feasibility * 0.3) + (aiNoveltyScore * 0.3);
+  const impactScore = (finalScore * challenge.impact_weight) / 100;
+
+  impactDb.Submissions.push({
+    id: uid('s'),
+    user_id: user.id,
+    challenge_id: challenge.id,
+    solution_text: solution,
+    parameter_inputs: { efficiency, cost, risk, resource },
+    ai_score: Number(aiNoveltyScore.toFixed(1)),
+    impact_score: Number(impactScore.toFixed(1)),
+    feasibility_score: Number(feasibility.toFixed(1)),
+    created_at: new Date().toISOString()
+  });
+
+  recomputeUserScores();
+  saveImpactDb();
+  renderLeaderboards();
+  renderDashboard();
+  challengeResult.innerHTML = `
+    Final Score: <strong>${finalScore.toFixed(1)}</strong><br>
+    Optimization Improvement: <strong>${optimizationImprovement.toFixed(1)}</strong><br>
+    Feasibility: <strong>${feasibility.toFixed(1)}</strong><br>
+    AI Novelty Score: <strong>${aiNoveltyScore.toFixed(1)}</strong><br>
+    Impact Score Stored: <strong>${impactScore.toFixed(1)}</strong>
+  `;
+}
+
+function guessGeoPoint(country, city) {
+  const countryMap = {
+    usa: { lat: 38, lon: -97 }, unitedstates: { lat: 38, lon: -97 },
+    india: { lat: 21, lon: 78 }, pakistan: { lat: 30, lon: 70 }, bangladesh: { lat: 24, lon: 90 },
+    china: { lat: 35, lon: 103 }, japan: { lat: 36, lon: 138 }, korea: { lat: 36, lon: 128 },
+    uk: { lat: 55, lon: -3 }, unitedkingdom: { lat: 55, lon: -3 }, germany: { lat: 51, lon: 10 },
+    france: { lat: 46, lon: 2 }, italy: { lat: 42, lon: 12 }, spain: { lat: 40, lon: -4 },
+    brazil: { lat: -14, lon: -52 }, mexico: { lat: 23, lon: -102 }, canada: { lat: 56, lon: -106 },
+    australia: { lat: -25, lon: 133 }, nigeria: { lat: 9, lon: 8 }, southafrica: { lat: -30, lon: 24 },
+    egypt: { lat: 26, lon: 30 }, russia: { lat: 61, lon: 105 }, indonesia: { lat: -2, lon: 118 }
+  };
+  const cityMap = {
+    delhi: { lat: 28.6, lon: 77.2 }, mumbai: { lat: 19.0, lon: 72.8 }, bangalore: { lat: 12.97, lon: 77.59 },
+    london: { lat: 51.5, lon: -0.12 }, paris: { lat: 48.85, lon: 2.35 }, newyork: { lat: 40.7, lon: -74.0 },
+    tokyo: { lat: 35.6, lon: 139.7 }, sydney: { lat: -33.8, lon: 151.2 }, cairo: { lat: 30.0, lon: 31.2 }
+  };
+  const cKey = sanitize(country).toLowerCase().replace(/\s+/g, '');
+  const cityKey = sanitize(city).toLowerCase().replace(/\s+/g, '');
+  return cityMap[cityKey] || countryMap[cKey] || { lat: 15, lon: 0 };
+}
+
+function toMapPercent(lat, lon) {
+  const x = ((lon + 180) / 360) * 100;
+  const y = ((90 - lat) / 180) * 100;
+  return {
+    x: Math.max(2, Math.min(98, x)),
+    y: Math.max(4, Math.min(96, y))
+  };
+}
+
+function renderProblemMap() {
+  if (window.L && liveLeafletMap) {
+    if (!localLeafletMap) {
+      localLeafletMap = L.map(liveLeafletMap, {
+        center: [20, 0],
+        zoom: 2,
+        worldCopyJump: true,
+        scrollWheelZoom: true,
+        dragging: true,
+        doubleClickZoom: true,
+        boxZoom: true,
+        keyboard: true
+      });
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 18,
+        attribution: 'Tiles &copy; Esri'
+      }).addTo(localLeafletMap);
+      localLeafletMarkerLayer = L.layerGroup().addTo(localLeafletMap);
+
+      localLeafletMap.on('mouseover', () => {
+        localLeafletMap.scrollWheelZoom.enable();
+      });
+      localLeafletMap.on('mouseout', () => {
+        localLeafletMap.scrollWheelZoom.disable();
+      });
+      localLeafletMap.scrollWheelZoom.disable();
+    }
+
+    localLeafletMarkerLayer.clearLayers();
+    impactDb.LocalProblems.forEach((p) => {
+      const geo = guessGeoPoint(p.country, p.city);
+      const marker = L.circleMarker([geo.lat, geo.lon], {
+        radius: 6,
+        color: '#111',
+        weight: 1,
+        fillColor: '#ff7c52',
+        fillOpacity: 0.95
+      });
+      marker.bindPopup(`<strong>${p.title}</strong><br>${p.city || 'Unknown'}, ${p.country || 'Unknown'}<br>Type: ${p.problem_type}`);
+      marker.addTo(localLeafletMarkerLayer);
+    });
+    if (mapMarkers) mapMarkers.innerHTML = '';
+    setTimeout(() => localLeafletMap.invalidateSize(), 20);
+    return;
+  }
+
+  mapMarkers.innerHTML = '';
+  impactDb.LocalProblems.forEach((p) => {
+    const geo = guessGeoPoint(p.country, p.city);
+    const pos = toMapPercent(geo.lat, geo.lon);
+    const dot = document.createElement('div');
+    dot.className = 'map-dot';
+    dot.style.left = `${pos.x}%`;
+    dot.style.top = `${pos.y}%`;
+    dot.dataset.label = `${p.city || 'Unknown'}, ${p.country || 'Unknown'}`;
+    mapMarkers.appendChild(dot);
+  });
+}
+
+function renderLocalProblems() {
+  localProblemList.innerHTML = '';
+  impactDb.LocalProblems.forEach((problem) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'mini-item';
+    const solutions = impactDb.LocalSolutions
+      .filter((s) => s.problem_id === problem.id)
+      .sort((a, b) => (b.final_score || 0) - (a.final_score || 0));
+    wrap.innerHTML = `
+      <strong>${problem.title}</strong><br>
+      <span class="tag">${problem.problem_type}</span>
+      <span class="tag">${problem.city}, ${problem.country}</span>
+      <div class="compact">${problem.description}</div>
+      <div class="compact">Severity: ${problem.severity_level}/10 | Population affected: ${problem.population_affected}</div>
+      <div class="field">
+        <label>Propose solution</label>
+        <input type="text" data-role="solutionText" placeholder="Structured solution for this local problem">
+      </div>
+      <div class="field">
+        <label>Estimated cost ($)</label>
+        <input type="number" data-role="estCost" min="0" value="50000">
+      </div>
+      <div class="field">
+        <label>Time to implement (months)</label>
+        <input type="number" data-role="timeToImplement" min="1" value="6">
+      </div>
+      <div class="field">
+        <label>Sustainability score (0-100)</label>
+        <input type="number" data-role="sustainability" min="0" max="100" value="70">
+      </div>
+      <button type="button" data-role="submitLocalSolution">Submit Solution</button>
+      <div class="mini-list" data-role="solutionList"></div>
+    `;
+
+    wrap.querySelector('[data-role="submitLocalSolution"]').addEventListener('click', () => {
+      const user = getCurrentUser() || getOrCreateUser();
+      if (!user) {
+        localProblemStatus.textContent = 'Create profile first (name + email).';
+        return;
+      }
+      const solutionText = sanitize(wrap.querySelector('[data-role="solutionText"]').value);
+      if (!validateStructuredText(solutionText, 50)) {
+        localProblemStatus.textContent = 'Solution rejected: minimum structure/quality not met.';
+        return;
+      }
+      const estimatedCost = Math.max(0, Number(wrap.querySelector('[data-role="estCost"]').value) || 0);
+      const timeToImplement = Math.max(1, Number(wrap.querySelector('[data-role="timeToImplement"]').value) || 1);
+      const sustainability = Math.min(100, Math.max(0, Number(wrap.querySelector('[data-role="sustainability"]').value) || 0));
+      const aiEval = evaluateLocalAi(solutionText, estimatedCost, sustainability);
+      const votes = 0;
+      const votesScore = Math.min(100, votes * 10);
+      const finalScore = (aiEval.aiScore * 0.6) + (votesScore * 0.4);
+      impactDb.LocalSolutions.push({
+        id: uid('ls'),
+        problem_id: problem.id,
+        user_id: user.id,
+        solution_text: solutionText,
+        estimated_cost: estimatedCost,
+        time_to_implement: timeToImplement,
+        sustainability_score: sustainability,
+        ai_score: aiEval.aiScore,
+        community_votes: votes,
+        final_score: Number(finalScore.toFixed(1)),
+        created_at: new Date().toISOString()
+      });
+      recomputeUserScores();
+      saveImpactDb();
+      renderLocalProblems();
+      renderLeaderboards();
+      renderDashboard();
+      localProblemStatus.textContent = 'Local solution submitted and scored.';
+    });
+
+    const solutionListEl = wrap.querySelector('[data-role="solutionList"]');
+    if (!solutions.length) {
+      solutionListEl.innerHTML = '<div class="compact">No solutions yet.</div>';
+    } else {
+      solutions.forEach((sol) => {
+        const user = impactDb.Users.find((u) => u.id === sol.user_id);
+        const s = document.createElement('div');
+        s.className = 'mini-item';
+        s.innerHTML = `
+          <div class="compact"><strong>${user ? user.name : 'Unknown user'}</strong></div>
+          <div class="compact">${sol.solution_text}</div>
+          <div class="compact">AI: ${sol.ai_score} | Votes: ${sol.community_votes} | Final: ${sol.final_score}</div>
+          <button type="button">Upvote</button>
+        `;
+        s.querySelector('button').addEventListener('click', () => {
+          sol.community_votes += 1;
+          const votesScore = Math.min(100, sol.community_votes * 10);
+          sol.final_score = Number(((sol.ai_score * 0.6) + (votesScore * 0.4)).toFixed(1));
+          recomputeUserScores();
+          saveImpactDb();
+          renderLocalProblems();
+          renderLeaderboards();
+          renderDashboard();
+        });
+        solutionListEl.appendChild(s);
+      });
+    }
+
+    localProblemList.appendChild(wrap);
+  });
+  renderProblemMap();
+}
+
+function submitLocalProblem() {
+  const user = getCurrentUser() || getOrCreateUser();
+  if (!user) {
+    localProblemStatus.textContent = 'Create profile first (name + email).';
+    return;
+  }
+  const title = sanitize(localTitleInput.value);
+  const description = sanitize(localDescInput.value);
+  if (!title || !validateStructuredText(description, 40)) {
+    localProblemStatus.textContent = 'Problem submission rejected. Add structured description (min 40 chars).';
+    return;
+  }
+  impactDb.LocalProblems.push({
+    id: uid('lp'),
+    title,
+    description,
+    country: sanitize(localCountryInput.value) || user.country || 'Unknown',
+    city: sanitize(localCityInput.value) || 'Unknown',
+    problem_type: localTypeInput.value,
+    severity_level: Math.min(10, Math.max(1, Number(localSeverityInput.value) || 1)),
+    population_affected: Math.max(1, Number(localPopulationInput.value) || 1),
+    created_by: user.id,
+    created_at: new Date().toISOString()
+  });
+  saveImpactDb();
+  renderLocalProblems();
+  localProblemStatus.textContent = 'Local problem submitted.';
+}
+
+function renderLeaderboards() {
+  recomputeUserScores();
+
+  overallLeaderboard.innerHTML = '';
+  [...impactDb.Users]
+    .sort((a, b) => (b.impact_score || 0) - (a.impact_score || 0))
+    .slice(0, 10)
+    .forEach((u) => {
+      const li = document.createElement('li');
+      li.textContent = `${u.name} (${u.country || 'Unknown'}) - Impact ${u.impact_score || 0} | Rank #${u.rank || '-'}`;
+      overallLeaderboard.appendChild(li);
+    });
+
+  boardChallengeSelect.innerHTML = '';
+  impactDb.Challenges.forEach((c) => {
+    const opt = document.createElement('option');
+    opt.value = c.id;
+    opt.textContent = c.title;
+    boardChallengeSelect.appendChild(opt);
+  });
+  renderChallengeLeaderboard();
+
+  const countryMap = {};
+  impactDb.Users.forEach((u) => {
+    const key = u.country || 'Unknown';
+    countryMap[key] = (countryMap[key] || 0) + (u.impact_score || 0);
+  });
+  countryLeaderboard.innerHTML = '';
+  Object.entries(countryMap)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 10)
+    .forEach(([country, score]) => {
+      const li = document.createElement('li');
+      li.textContent = `${country} - Total Impact ${score.toFixed(1)}`;
+      countryLeaderboard.appendChild(li);
+    });
+}
+
+function renderChallengeLeaderboard() {
+  const challengeId = boardChallengeSelect.value;
+  challengeLeaderboard.innerHTML = '';
+  if (!challengeId) return;
+  const entries = impactDb.Submissions
+    .filter((s) => s.challenge_id === challengeId)
+    .sort((a, b) => (b.impact_score || 0) - (a.impact_score || 0))
+    .slice(0, 10);
+  if (!entries.length) {
+    const li = document.createElement('li');
+    li.textContent = 'No submissions yet.';
+    challengeLeaderboard.appendChild(li);
+    return;
+  }
+  entries.forEach((e) => {
+    const u = impactDb.Users.find((x) => x.id === e.user_id);
+    const li = document.createElement('li');
+    li.textContent = `${u ? u.name : 'Unknown'} - Impact ${e.impact_score} | AI ${e.ai_score}`;
+    challengeLeaderboard.appendChild(li);
+  });
+}
+
+function drawRadar(values) {
+  const ctx = skillRadar.getContext('2d');
+  const w = skillRadar.width;
+  const h = skillRadar.height;
+  ctx.clearRect(0, 0, w, h);
+  const labels = ['Logic', 'Engineering', 'Systems', 'Creativity', 'Feasibility'];
+  const cx = w / 2;
+  const cy = h / 2;
+  const radius = Math.min(w, h) * 0.35;
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+  for (let ring = 1; ring <= 5; ring += 1) {
+    ctx.beginPath();
+    for (let i = 0; i < labels.length; i += 1) {
+      const ang = (-Math.PI / 2) + ((Math.PI * 2 * i) / labels.length);
+      const r = (radius * ring) / 5;
+      const x = cx + (Math.cos(ang) * r);
+      const y = cy + (Math.sin(ang) * r);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = 'rgba(148, 203, 255, 0.35)';
+  ctx.strokeStyle = 'rgba(170, 225, 255, 0.85)';
+  ctx.beginPath();
+  for (let i = 0; i < labels.length; i += 1) {
+    const ang = (-Math.PI / 2) + ((Math.PI * 2 * i) / labels.length);
+    const r = radius * (Math.min(100, Math.max(0, values[i])) / 100);
+    const x = cx + (Math.cos(ang) * r);
+    const y = cy + (Math.sin(ang) * r);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+}
+
+function renderDashboard() {
+  const user = getCurrentUser();
+  if (!user) {
+    myStats.textContent = 'Create profile to unlock dashboard metrics.';
+    gamificationStats.textContent = 'No profile loaded.';
+    drawRadar([0, 0, 0, 0, 0]);
+    return;
+  }
+  const challengeSubs = impactDb.Submissions.filter((s) => s.user_id === user.id);
+  const localSols = impactDb.LocalSolutions.filter((s) => s.user_id === user.id);
+  const totalSolved = challengeSubs.length + localSols.length;
+  myStats.innerHTML = `
+    Total Problems Solved: <strong>${totalSolved}</strong><br>
+    Global Rank: <strong>#${user.rank || '-'}</strong><br>
+    Impact Score: <strong>${user.impact_score || 0}</strong><br>
+    Intelligence Score: <strong>${user.intelligence_score || 0}</strong>
+  `;
+
+  gamificationStats.innerHTML = `
+    Innovation Rank: <strong>${user.innovation_rank || 'C'}</strong><br>
+    Civilization Contribution Level: <strong>${user.civilization_level || 'Explorer'}</strong><br>
+    Score Basis: AI + Feasibility + Impact + Community votes.
+  `;
+
+  const logic = challengeSubs.length ? challengeSubs.reduce((a, s) => a + (s.ai_score || 0), 0) / challengeSubs.length : 35;
+  const engineering = challengeSubs.length ? challengeSubs.reduce((a, s) => a + (s.feasibility_score || 0), 0) / challengeSubs.length : 35;
+  const systems = localSols.length ? localSols.reduce((a, s) => a + (s.sustainability_score || 0), 0) / localSols.length : 35;
+  const creativity = challengeSubs.length ? challengeSubs.reduce((a, s) => a + (s.ai_score || 0), 0) / challengeSubs.length : 35;
+  const feasibility = localSols.length ? localSols.reduce((a, s) => a + (s.ai_score || 0), 0) / localSols.length : 35;
+  drawRadar([logic, engineering, systems, creativity, feasibility]);
+}
+
+function renderImpactHub() {
+  ensureSeedChallenges();
+  recomputeUserScores();
+  if (!currentUserId && impactDb.Users.length) {
+    currentUserId = impactDb.Users[0].id;
+  }
+  const current = getCurrentUser();
+  if (current) {
+    userNameInput.value = current.name || '';
+    userEmailInput.value = current.email || '';
+    userCountryInput.value = current.country || '';
+    profileStatus.textContent = `Loaded user: ${current.name} (#${current.rank || '-'})`;
+  }
+  if (!selectedChallengeId && impactDb.Challenges.length) {
+    selectedChallengeId = impactDb.Challenges[0].id;
+  }
+  renderChallengeList();
+  renderChallengeDetail();
+  renderLocalProblems();
+  renderLeaderboards();
+  renderDashboard();
+}
+
+async function loadDiscoveries() {
+  statusEl.textContent = 'Fetching latest discoveries...';
+  refreshBtn.disabled = true;
+
+  const settled = await Promise.allSettled(FEED_SOURCES.map(fetchSource));
+
+  const success = settled.filter((r) => r.status === 'fulfilled').flatMap((r) => r.value);
+  const failed = settled.filter((r) => r.status === 'rejected').length;
+
+  const items = dedupe(success)
+    .sort((a, b) => b.date - a.date)
+    .slice(0, LIMIT);
+
+  allItems = items;
+  buildTopics(items);
+  applyFilters();
+
+  const now = new Date();
+  statusEl.textContent = `Live: ${items.length} items from ${FEED_SOURCES.length - failed}/${FEED_SOURCES.length} sources. Last sync: ${now.toLocaleTimeString()}.`;
+  footerNoteEl.textContent = `Auto-refresh every 10 minutes. Next refresh at ${new Date(now.getTime() + REFRESH_MS).toLocaleTimeString()}.`;
+  refreshBtn.disabled = false;
+}
+
+refreshBtn.addEventListener('click', loadDiscoveries);
+hotBtn.addEventListener('click', () => {
+  hotOnly = !hotOnly;
+  hotBtn.classList.toggle('active', hotOnly);
+  hotBtn.textContent = hotOnly ? 'Hot News: On' : 'Hot News: Off';
+  applyFilters();
+});
+newsTab.addEventListener('click', () => setPortal('news'));
+scientistTab.addEventListener('click', () => setPortal('scientists'));
+labTab.addEventListener('click', () => setPortal('lab'));
+impactTab.addEventListener('click', () => setPortal('impact'));
+localTab.addEventListener('click', () => {
+  setPortal('local');
+  setTimeout(() => {
+    if (localLeafletMap) localLeafletMap.invalidateSize();
+  }, 80);
+});
+runPhysicsBtn.addEventListener('click', runPhysicsSimulation);
+runChemBtn.addEventListener('click', runChemSimulation);
+runMathBtn.addEventListener('click', runMathSimulation);
+runDiscoveryBtn.addEventListener('click', runUniversalDiscoverySimulation);
+domainSimSelect.addEventListener('change', () => {
+  updateDomainSimulatorUI();
+  runDomainSimulation();
+});
+runDomainBtn.addEventListener('click', runDomainSimulation);
+hubGlobalBtn.addEventListener('click', () => setHubPanel('global'));
+hubBoardBtn.addEventListener('click', () => setHubPanel('board'));
+hubDashBtn.addEventListener('click', () => setHubPanel('dash'));
+saveProfileBtn.addEventListener('click', () => {
+  const user = getOrCreateUser();
+  if (!user) {
+    profileStatus.textContent = 'Name + email required.';
+    return;
+  }
+  recomputeUserScores();
+  saveImpactDb();
+  profileStatus.textContent = `Profile saved: ${user.name} (${user.country || 'Unknown'})`;
+  renderLeaderboards();
+  renderDashboard();
+});
+submitChallengeBtn.addEventListener('click', submitChallengeSolution);
+submitLocalProblemBtn.addEventListener('click', submitLocalProblem);
+boardChallengeSelect.addEventListener('change', renderChallengeLeaderboard);
+
+renderScientists();
+initLabAtmospheres();
+runPhysicsSimulation();
+runChemSimulation();
+runMathSimulation();
+updateDomainSimulatorUI();
+runDomainSimulation();
+runUniversalDiscoverySimulation();
+renderImpactHub();
+loadDiscoveries();
+setInterval(loadDiscoveries, REFRESH_MS);
+</script>
+</body>
+</html>
