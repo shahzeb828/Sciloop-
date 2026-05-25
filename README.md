@@ -1,2 +1,2 @@
-# Sciloop-
+# Sciloop
 Live innovation tracking platfrom
